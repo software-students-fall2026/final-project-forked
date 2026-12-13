@@ -6,9 +6,16 @@ name = "pypi"
 [packages]
 flask = "*"
 pymongo = "*"
-dotenv = "*"
+python-dotenv = "*"
+mediapipe = "==1.2.3"
+numpy = "*"
 
 [dev-packages]
+pytest = "*"
+pytest-cov = "*"
+pytest-mock = "*"
+pytest-flask = "*"
+mongomock = "*"
 pylint = "*"
 black = "*"
 
