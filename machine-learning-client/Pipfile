@@ -9,6 +9,8 @@ pymongo = "*"
 dotenv = "*"
 
 [dev-packages]
+pylint = "*"
+black = "*"
 
 [requires]
 python_version = "3.15"

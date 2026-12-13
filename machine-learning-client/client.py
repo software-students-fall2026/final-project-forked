@@ -1,9 +1,11 @@
+"""Run the machine-learning client's Flask API."""
+
 import os
-from datetime import datetime, timezone
+# from datetime import datetime, timezone
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify # request too
 
-from db import get_db
+# from db import get_db
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", os.urandom(24))
@@ -17,7 +19,8 @@ def health():
 
 @app.post("/predict")
 def predict():
-    return jsonify({"test" : "true"})
+    """Return a placeholder prediction response."""
+    return jsonify({"test": "true"})
 
 
 if __name__ == "__main__":
