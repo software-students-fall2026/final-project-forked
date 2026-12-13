@@ -1,9 +1,10 @@
 """Run the machine-learning client's Flask API."""
 
 import os
+
 # from datetime import datetime, timezone
 
-from flask import Flask, jsonify # request too
+from flask import Flask, jsonify  # request too
 
 # from db import get_db
 
