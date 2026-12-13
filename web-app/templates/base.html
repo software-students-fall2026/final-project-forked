@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Placeholder</title>
+  <title>{% block title %}Placeholder{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Quicksand:wght@300..700&display=swap" rel="stylesheet">
@@ -11,10 +11,34 @@
   {% block extra_css %}{% endblock %}
 </head>
 <body>
-  <h1> 
-    <a href="/">Placeholder</a> 
-  </h1>
+  <header>
+    <h1>
+      <a href="{{ url_for('index') }}">Placeholder</a>
+    </h1>
+    <nav>
+      {% if session.get('username') %}
+        <span>Signed in as <strong>{{ session['username'] }}</strong></span>
+        <form method="POST" action="{{ url_for('auth.logout') }}" style="display: inline;">
+          <button type="submit">Log Out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Log In</a>
+        <a href="{{ url_for('auth.register') }}">Register</a>
+      {% endif %}
+    </nav>
+  </header>
+
   <main>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <ul class="flash-messages">
+          {% for message in messages %}
+            <li>{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
     {% block content %}
     {% endblock %}
   </main>
