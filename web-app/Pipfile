@@ -10,8 +10,8 @@ pymongo = "*"
 requests = "*"
 
 [dev-packages]
-pylint = "*"
 black = "*"
+pylint = "*"
 
 [requires]
 python_version = "3.15"
