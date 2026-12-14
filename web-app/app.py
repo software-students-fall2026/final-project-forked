@@ -1,9 +1,9 @@
 """Serve the web app and forward uploaded images to the ML client."""
 
-# import base64
+import base64
 import os
 
-# import requests
+import requests
 from flask import (
     Flask,
     abort,
@@ -12,7 +12,8 @@ from flask import (
     request,
     session,
     url_for,
-)  # jsonify add later
+    jsonify
+)
 from werkzeug.utils import secure_filename
 
 from auth import auth_bp
@@ -21,7 +22,7 @@ from auth import auth_bp
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-secret-change-in-prod")
-app.config["UPLOAD_EXTENSIONS"] = [".jpg", ".png", ".svg", ".webp"]
+app.config["UPLOAD_EXTENSIONS"] = [".jpg", ".jpeg", ".png", ".svg", ".webp"]
 app.register_blueprint(auth_bp)
 
 ML_CLIENT_URL = os.getenv("ML_CLIENT_URL", "http://localhost:6700")
@@ -40,23 +41,42 @@ def upload_image():
         return redirect(url_for("auth.login"))
 
     uploaded_image = request.files["image_file"]
+
+    if not uploaded_image or not uploaded_image.filename:
+        return jsonify(error="No image uploaded."), 400
+    
     imagename = secure_filename(uploaded_image.filename)
+
     if imagename != "":
         image_ext = os.path.splitext(imagename)[1].lower()
         if image_ext not in app.config["UPLOAD_EXTENSIONS"]:
-            abort(400)
+            return jsonify(error="Invalid image format."), 400
 
-        # encoded_image = base64.b64encode(uploaded_image.read()).decode("ascii")
-        # response = requests.post(
-        #     f"{ML_CLIENT_URL}/predict",
-        #     json={"image": [encoded_image], "username": session["username"]},
-        #     timeout=10,
-        # )
+        image_data = uploaded_image.read()
 
-        uploaded_image.seek(0)
-        uploaded_image.save(imagename)
+        if not image_data:
+            return jsonify(error="Image is empty."), 400
 
-    return redirect(url_for("index"))
+        encoded_image = base64.b64encode(image_data).decode("ascii")
+        try:
+            response = requests.post(
+                f"{ML_CLIENT_URL}/predict",
+                json={
+                    "image": [encoded_image],
+                    "user_id": session.get("user_id"),
+                },
+                timeout=30,
+            )
+
+            response.raise_for_status()
+            data = response.json()
+        except requests.RequestException:
+            app.logger.exception("ML client request failed")
+            return jsonify(error="Unable to process image."), 502
+        # uploaded_image.seek(0)
+        # uploaded_image.save(imagename)
+
+    return jsonify(data)
 
 
 if __name__ == "__main__":
