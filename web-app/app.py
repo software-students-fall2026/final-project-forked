@@ -6,13 +6,13 @@ import os
 import requests
 from flask import (
     Flask,
-    abort,
+    # abort,
     redirect,
     render_template,
     request,
     session,
     url_for,
-    jsonify
+    jsonify,
 )
 from werkzeug.utils import secure_filename
 
@@ -42,39 +42,38 @@ def upload_image():
 
     uploaded_image = request.files["image_file"]
 
-    if not uploaded_image or not uploaded_image.filename:
+    if not uploaded_image or not secure_filename(uploaded_image.filename):
         return jsonify(error="No image uploaded."), 400
-    
+
     imagename = secure_filename(uploaded_image.filename)
 
-    if imagename != "":
-        image_ext = os.path.splitext(imagename)[1].lower()
-        if image_ext not in app.config["UPLOAD_EXTENSIONS"]:
-            return jsonify(error="Invalid image format."), 400
+    image_ext = os.path.splitext(imagename)[1].lower()
+    if image_ext not in app.config["UPLOAD_EXTENSIONS"]:
+        return jsonify(error="Invalid image format."), 400
 
-        image_data = uploaded_image.read()
+    image_data = uploaded_image.read()
 
-        if not image_data:
-            return jsonify(error="Image is empty."), 400
+    if not image_data:
+        return jsonify(error="Image is empty."), 400
 
-        encoded_image = base64.b64encode(image_data).decode("ascii")
-        try:
-            response = requests.post(
-                f"{ML_CLIENT_URL}/predict",
-                json={
-                    "image": [encoded_image],
-                    "user_id": session.get("user_id"),
-                },
-                timeout=30,
-            )
+    encoded_image = base64.b64encode(image_data).decode("ascii")
+    try:
+        response = requests.post(
+            f"{ML_CLIENT_URL}/predict",
+            json={
+                "image": [encoded_image],
+                "user_id": session.get("user_id"),
+            },
+            timeout=30,
+        )
 
-            response.raise_for_status()
-            data = response.json()
-        except requests.RequestException:
-            app.logger.exception("ML client request failed")
-            return jsonify(error="Unable to process image."), 502
-        # uploaded_image.seek(0)
-        # uploaded_image.save(imagename)
+        response.raise_for_status()
+        data = response.json()
+    except requests.RequestException:
+        app.logger.exception("ML client request failed")
+        return jsonify(error="Unable to process image."), 502
+    # uploaded_image.seek(0)
+    # uploaded_image.save(imagename)
 
     return jsonify(data)
 
