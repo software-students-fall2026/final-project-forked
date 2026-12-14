@@ -7,7 +7,7 @@ from flask import Flask, jsonify, request
 
 from categories import categorize, is_furniture
 from db import get_db
-from vision import decode_image, detect_objects, get_detector
+from vision import decode_image, detect_with_tiles, get_detector
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", os.urandom(24))
@@ -36,7 +36,7 @@ def predict():
     results = []
     for bgr in decoded:
         items = []
-        for obj in detect_objects(detector, bgr):
+        for obj in detect_with_tiles(detector, bgr):
             if not is_furniture(obj["label"]):
                 continue
             item = {**obj, "category": categorize(obj["label"])}

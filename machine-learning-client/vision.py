@@ -8,6 +8,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
+from collections import defaultdict
 
 MODEL_DIR = Path(__file__).parent / "models"
 SCORE_THRESHOLD = 0.35
@@ -77,3 +78,70 @@ def detect_objects(detector, bgr):
             }
         )
     return found
+
+def generate_tiles(image):
+    """Generate four overlapping sections of an image."""
+    height, width = image.shape[:2]
+
+    tile_width = max(1, int(width * 0.6))
+    tile_height = max(1, int(height * 0.6))
+
+    for y in (0, height - tile_height):
+        for x in (0, width - tile_width):
+            tile = image[
+                y : y + tile_height,
+                x : x + tile_width,
+            ]
+
+            yield tile, x, y
+
+def detect_with_tiles(detector, image):
+    """Detect objects using the full image and overlapping crops."""
+    detections = detect_objects(detector, image)
+
+    for tile, offset_x, offset_y in generate_tiles(image):
+        tile_detections = detect_objects(detector, tile)
+
+        for obj in tile_detections:
+            x1, y1, x2, y2 = obj["bbox"]
+
+            obj["bbox"] = [
+                x1 + offset_x,
+                y1 + offset_y,
+                x2 + offset_x,
+                y2 + offset_y,
+            ]
+
+            detections.append(obj)
+
+    return remove_duplicates(detections)
+
+def remove_duplicates(detections, iou_threshold=0.3):
+    """Remove overlapping detections of the same object class."""
+    grouped = defaultdict(list)
+    filtered = []
+
+    for obj in detections:
+        grouped[obj["label"]].append(obj)
+
+    for objects in grouped.values():
+        boxes = []
+        scores = []
+
+        for obj in objects:
+            x1, y1, x2, y2 = obj["bbox"]
+
+            boxes.append([x1, y1, x2 - x1, y2 - y1])
+            scores.append(obj["confidence"])
+
+        indices = cv2.dnn.NMSBoxes(
+            boxes,
+            scores,
+            score_threshold=0.0,
+            nms_threshold=iou_threshold,
+        )
+
+        for index in np.asarray(indices).flatten():
+            filtered.append(objects[index])
+
+    return filtered
