@@ -3,12 +3,12 @@
 import base64
 import binascii
 from pathlib import Path
+from collections import defaultdict
 
 import cv2
 import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
-from collections import defaultdict
 
 MODEL_DIR = Path(__file__).parent / "models"
 SCORE_THRESHOLD = 0.35
@@ -79,6 +79,7 @@ def detect_objects(detector, bgr):
         )
     return found
 
+
 def generate_tiles(image):
     """Generate four overlapping sections of an image."""
     height, width = image.shape[:2]
@@ -94,6 +95,7 @@ def generate_tiles(image):
             ]
 
             yield tile, x, y
+
 
 def detect_with_tiles(detector, image):
     """Detect objects using the full image and overlapping crops."""
@@ -115,6 +117,7 @@ def detect_with_tiles(detector, image):
             detections.append(obj)
 
     return remove_duplicates(detections)
+
 
 def remove_duplicates(detections, iou_threshold=0.3):
     """Remove overlapping detections of the same object class."""
