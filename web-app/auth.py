@@ -24,13 +24,14 @@ def register():
             flash("Username already taken.")
             return redirect(url_for("auth.register"))
 
-        users.insert_one(
+        result = users.insert_one(
             {
                 "username": username,
                 "password_hash": generate_password_hash(password),
             }
         )
         session["username"] = username
+        session["user_id"] = str(result.inserted_id)
         return redirect(url_for("index"))
 
     return render_template("register.html")
@@ -49,6 +50,7 @@ def login():
             return redirect(url_for("auth.login"))
 
         session["username"] = username
+        session["user_id"] = str(user["_id"])
         return redirect(url_for("index"))
 
     return render_template("login.html")
