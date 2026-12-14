@@ -32,5 +32,5 @@ def categorize(label):
 
 
 def is_furniture(label):
-    """Whether a label should become a sticker."""
-    return label not in IGNORED
+    """Check if the object is supported by the app."""
+    return label in CATEGORIES
