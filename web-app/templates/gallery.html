@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}My Gallery{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}" />
+{% endblock %}
+
+{% block content %}
+<h2>My Gallery</h2>
+
+{% if items %}
+<ul class="gallery">
+  {% for item in items %}
+  <li class="gallery-item">
+    <strong>{{ item.label }}</strong>
+    <span>{{ item.category }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No items yet. <a href="{{ url_for('index') }}">Upload a room photo</a> to get started.</p>
+{% endif %}
+{% endblock %}
