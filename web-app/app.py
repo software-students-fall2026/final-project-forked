@@ -21,6 +21,7 @@ from auth import auth_bp
 from editor import editor_bp
 from gallery import gallery_bp
 from rooms import new_room_id, rooms_bp, save_room_photo
+from stickers import stickers_bp
 from user_profile import profile_bp
 
 # from db import get_db
@@ -36,6 +37,7 @@ app.register_blueprint(gallery_bp)
 app.register_blueprint(editor_bp)
 app.register_blueprint(rooms_bp)
 app.register_blueprint(profile_bp)
+app.register_blueprint(stickers_bp)
 
 ML_CLIENT_URL = os.getenv("ML_CLIENT_URL", "http://localhost:6700")
 
