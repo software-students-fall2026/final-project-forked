@@ -55,12 +55,9 @@ def load_segmenter():
     )
 
 
-# Points (as fractions of the crop) where the segmenter is asked "what's here?".
-# One centre point often lands on a cushion, a vase or a leaf and returns only
-# that part, so a 3x3 grid is used and the parts are joined together.
+
 STICKER_GRID = (0.3, 0.5, 0.7)
-# A point that lands on the floor, rug or wall returns a mask that runs along the
-# crop's edges; masks covering more of the edge than this are treated as background.
+
 MAX_BORDER_COVERAGE = 0.25
 MAX_MASK_AREA = 0.9
 

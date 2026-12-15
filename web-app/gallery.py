@@ -1,10 +1,22 @@
 """Gallery routes: show the items detected in a user's room photos."""
 
-from flask import Blueprint, redirect, render_template, session, url_for
+from datetime import datetime, timezone
+
+from flask import (
+    Blueprint,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from db import get_db
 
 gallery_bp = Blueprint("gallery", __name__)
+
+MAX_DELETE = 200
 
 
 def get_user_items(user_id):
@@ -39,3 +51,40 @@ def gallery():
 
     items = get_user_items(session["user_id"])
     return render_template("gallery.html", items=items)
+
+
+def delete_user_items(user_id, item_ids):
+    """Mark the user's items with these ids as deleted. Returns how many were.
+
+    Items stay in their prediction with `deleted: True`, the same way the
+    editor deletes, so the gallery hides them but the record is kept.
+    """
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    deleted = 0
+    for item_id in set(item_ids):
+        result = db.predictions.update_one(
+            {
+                "user_id": user_id,
+                "items": {"$elemMatch": {"id": item_id, "deleted": {"$ne": True}}},
+            },
+            {"$set": {"items.$.deleted": True, "items.$.deleted_at": now}},
+        )
+        deleted += result.modified_count
+    return deleted
+
+
+@gallery_bp.post("/gallery/delete")
+def delete_items():
+    """Delete the stickers the user selected in the gallery."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+
+    item_ids = [i for i in request.form.getlist("item_ids") if i][:MAX_DELETE]
+    if not item_ids:
+        flash("Select at least one sticker to delete.")
+        return redirect(url_for("gallery.gallery"))
+
+    deleted = delete_user_items(session["user_id"], item_ids)
+    flash(f"Deleted {deleted} sticker{'s' if deleted != 1 else ''}.")
+    return redirect(url_for("gallery.gallery"))
