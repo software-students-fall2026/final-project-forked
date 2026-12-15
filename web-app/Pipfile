@@ -12,6 +12,8 @@ requests = "*"
 [dev-packages]
 black = "*"
 pylint = "*"
+pytest = "*"
+mongomock = "*"
 
 [requires]
 python_version = "3.15"
