@@ -16,6 +16,55 @@ import rooms
 
 mongomock.gridfs.enable_gridfs_integration()
 
+from datetime import datetime, timezone
+
+ROOM_A = "656f0c0c0c0c0c0c0c0c0c0a"  # same format as a real room id (an ObjectId as a string)
+
+
+def upload_rooms(mock_db, uid):
+    """Three uploads for `uid` plus one from another user."""
+    mock_db.predictions.insert_many(
+        [
+            {   
+                "user_id": uid,
+                "room_id": ROOM_A,
+                "created_at": datetime(2026, 12, 1, 9, 30, tzinfo=timezone.utc),
+                "items": [
+                    {"id": "a", "label": "desk lamp", "category": "decor"},
+                    {"id": "b", "label": "old couch", "deleted": True},
+                ],
+            },
+            {   
+                "user_id": uid,
+                "created_at": datetime(2026, 12, 2, 9, 30, tzinfo=timezone.utc),
+                "items": [{"id": "c", "label": "armchair", "image": "aW1n"}],
+            },
+            {   
+                "user_id": uid,
+                "room_id": "656f0c0c0c0c0c0c0c0c0c0b",
+                "created_at": datetime(2026, 12, 3, 9, 30, tzinfo=timezone.utc),
+                "items": [{"id": "e", "label": "broken stool", "deleted": True}],
+            },
+            {"user_id": "someone-else", "items": [{"id": "d", "label": "piano"}]},
+        ]
+    )
+
+def test_get_user_rooms_groups_items_by_upload(client, mock_db):
+    """Items are grouped per upload, newest first; empty and others' rooms are skipped."""
+    client.post("/register", data={"username": "roomuser", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    upload_rooms(mock_db, uid)
+
+    rooms = gallery.get_user_rooms(uid)
+
+    # only two rooms: the all-deleted one and the other user's are left out
+    assert len(rooms) == 2
+    # newest first: the Dec 2 upload, then Dec 1
+    assert [r["room_id"] for r in rooms] == [None, ROOM_A]
+    # each room holds only its own, non-deleted items
+    assert [i["id"] for i in rooms[0]["items"]] == ["c"]
+    assert [i["id"] for i in rooms[1]["items"]] == ["a"]
 
 @pytest.fixture(name="mock_db")
 def fixture_mock_db(monkeypatch):
@@ -197,32 +246,24 @@ def test_gallery_requires_login_and_shows_items(client, mock_db):
     with client.session_transaction() as sess:
         uid = sess["user_id"]
 
-    mock_db.predictions.insert_many(
-        [
-            {
-                "user_id": uid,
-                "created_at": 1,
-                "items": [
-                    {"id": "a", "label": "desk lamp", "category": "decor"},
-                    {"id": "b", "label": "old couch", "deleted": True},
-                ],
-            },
-            {
-                "user_id": uid,
-                "created_at": 2,
-                "items": [{"id": "c", "label": "armchair", "image": "aW1n"}],
-            },
-            {"user_id": "someone-else", "items": [{"id": "d", "label": "piano"}]},
-        ]
-    )
+    upload_rooms(mock_db, uid)
     authed = client.get("/gallery")
     assert authed.status_code == 200
     page = authed.get_data(as_text=True)
-    assert "desk lamp" in page and "armchair" in page
-    assert page.index("armchair") < page.index("desk lamp")  # newest first
+
+    # two room sections, newest first
+    assert page.count('class="room"') == 2
+    assert page.index("armchair") < page.index("desk lamp")
+    # only the room with a room_id gets a photo
+    assert f"/rooms/{ROOM_A}/photo" in page
+    assert page.count("/photo") == 1
+    # header shows the date and sticker count
+    assert "Dec 01, 2026" in page
+    assert "1 sticker<" in page or "1 sticker\n" in page
+    # stickers still render, and hidden ones stay hidden
     assert "data:image/png;base64,aW1n" in page
-    assert "old couch" not in page  # deleted
-    assert "piano" not in page  # another user's
+    assert "old couch" not in page and "broken stool" not in page
+    assert "piano" not in page
 
 
 def test_gallery_delete_selected_items(client, mock_db):
@@ -237,7 +278,7 @@ def test_gallery_delete_selected_items(client, mock_db):
         [
             {
                 "user_id": uid,
-                "created_at": 1,
+                "created_at": datetime(2026, 12, 3, 9, 30, tzinfo=timezone.utc),
                 "items": [
                     {"id": "a", "label": "desk lamp"},
                     {"id": "b", "label": "armchair"},
