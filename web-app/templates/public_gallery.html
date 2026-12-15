@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Public Gallery{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}" />
+{% endblock %}
+
+{% block content %}
+<h2>Public Gallery</h2>
+
+{% if rooms %}
+<ul class="room-list">
+  {% for room in rooms %}
+  {% set count = room["items"] | length %}
+  <li>
+    <div class="room-card">
+      <a href="{{ url_for('gallery.public_room', room_key=room.id) }}">
+        {% if room.room_id %}
+        <img class="room-card-photo"
+             src="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
+             alt="Room photo" loading="lazy" />
+        {% else %}
+        <div class="room-card-photo room-card-nophoto">No photo saved</div>
+        {% endif %}
+
+        <strong>{{ room.created_at.strftime('%b %d, %Y') if room.created_at else 'Earlier upload' }}</strong>
+      </a>
+      <span class="room-card-count">{{ count }} sticker{{ '' if count == 1 else 's' }}</span>
+      {% if room.owner_name %}
+      <p>By <a href="{{ url_for('profile.user_profile', user_id=room.owner_id) }}">{{ room.owner_name }}</a></p>
+      {% else %}
+      <p>By unknown user</p>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Nobody has uploaded a room yet.</p>
+{% endif %}
+{% endblock %}
