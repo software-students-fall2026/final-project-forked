@@ -411,7 +411,7 @@ def fake_ml_response(results):
     return response
 
 
-def test_upload_saves_room_photo_and_serves_it_to_owner(client, monkeypatch):
+def test_upload_saves_room_photo_and_serves_it_to_logged_in_users(client, monkeypatch):
     """A successful upload stores the photo under a room id sent to the ML client."""
     client.post("/register", data={"username": "photouser", "password": "pw"})
     sent = {}
@@ -438,12 +438,14 @@ def test_upload_saves_room_photo_and_serves_it_to_owner(client, monkeypatch):
     assert photo.data == b"fake-jpg-bytes"
     assert photo.mimetype == "image/jpeg"
     assert photo.headers["X-Content-Type-Options"] == "nosniff"
+    assert photo.headers["Cache-Control"] == "private, max-age=3600"
 
     assert client.get("/rooms/not-an-id/photo").status_code == 404
     client.post("/logout")
     assert client.get(f"/rooms/{room_id}/photo").status_code == 401
+    # photos are shown in the public gallery, so other logged-in users can see them
     client.post("/register", data={"username": "otheruser", "password": "pw"})
-    assert client.get(f"/rooms/{room_id}/photo").status_code == 404
+    assert client.get(f"/rooms/{room_id}/photo").status_code == 200
 
 
 def test_upload_failure_stores_no_photo(client, mock_db, monkeypatch):
