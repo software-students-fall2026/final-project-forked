@@ -8,13 +8,26 @@ const detectionList = document.getElementById("detection-list");
 const submitButton = document.getElementById("submit-button");
 
 const editor = document.getElementById("editor");
+const addButton = document.getElementById("add-button");
 const deleteButton = document.getElementById("delete-button");
 const saveButton = document.getElementById("save-button");
+const selectionControls = document.getElementById("selection-controls");
+const labelInput = document.getElementById("label-input");
+const categorySelect = document.getElementById("category-select");
+
+const COLORS = {
+  unchanged: "#00ff66",
+  changed: "#ffaa00",
+  added: "#33aaff",
+  selected: "#ff3366",
+};
 
 let photo = null;
-let boxes = []; // {id, label, category, confidence, bbox, changed, deleted}
+let roomId = null; // the stored room photo these boxes belong to
+let boxes = []; // {id, label, category, confidence, bbox, status}
 let selected = -1; // index into boxes, -1 = nothing selected
 let drag = null; // {mode: "move" | "resize", lastX, lastY}
+let addMode = false;
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -55,6 +68,7 @@ form.addEventListener("submit", async (event) => {
     }
 
     const detections = data.results[0];
+    roomId = data.room_id || null;
 
     startEditor(image, detections);
     displayDetections(detections);
@@ -76,15 +90,34 @@ function displayDetections(detections) {
   for (const detection of detections) {
     const item = document.createElement("li");
 
-    const confidence = (detection.confidence * 100).toFixed(1);
+    const confidence =
+      detection.confidence == null
+        ? "added by you"
+        : `${(detection.confidence * 100).toFixed(1)}%`;
 
-    item.textContent = `${detection.label} - ${detection.category} (${confidence}%)`;
+    item.textContent = `${detection.label} - ${detection.category} (${confidence})`;
 
     detectionList.appendChild(item);
   }
 }
 
-// Box editor: select, move, resize (bottom-right corner), delete, save
+// Box editor: select, move, resize, rename, add, delete, save
+
+async function loadCategories() {
+  if (categorySelect.options.length > 0) return;
+  let names = ["other"];
+  try {
+    const response = await fetch("/api/categories");
+    const data = await response.json();
+    if (response.ok) names = data.categories;
+  } catch (error) {
+    console.error(error);
+  }
+  categorySelect.replaceChildren(
+    ...names.map((name) => new Option(name, name)),
+  );
+  redraw();
+}
 
 function startEditor(image, detections) {
   photo = image;
@@ -94,14 +127,16 @@ function startEditor(image, detections) {
     category: d.category,
     confidence: d.confidence,
     bbox: [...d.bbox],
-    changed: false,
-    deleted: false,
+    status: "unchanged",
   }));
   selected = -1;
+  setAddMode(false);
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   canvas.hidden = false;
   editor.hidden = false;
+  addButton.disabled = !roomId;
+  loadCategories();
   redraw();
 }
 
@@ -124,11 +159,21 @@ function onCorner(box, x, y) {
 function boxAt(x, y) {
   for (let i = boxes.length - 1; i >= 0; i--) {
     const [x1, y1, x2, y2] = boxes[i].bbox;
-    if (!boxes[i].deleted && x >= x1 && x <= x2 && y >= y1 && y <= y2) {
+    if (
+      boxes[i].status !== "deleted" &&
+      x >= x1 &&
+      x <= x2 &&
+      y >= y1 &&
+      y <= y2
+    ) {
       return i;
     }
   }
   return -1;
+}
+
+function markChanged(box) {
+  if (box.status === "unchanged") box.status = "changed";
 }
 
 // Round a box and keep it inside the photo.
@@ -146,9 +191,26 @@ function clampBox(box) {
   ];
 }
 
+function setAddMode(on) {
+  addMode = on;
+  canvas.style.cursor = on ? "crosshair" : "";
+  addButton.textContent = on ? "Drag on the photo..." : "Add object";
+}
+
 canvas.addEventListener("pointerdown", (event) => {
   const [x, y] = photoPoint(event);
-  if (selected >= 0 && onCorner(boxes[selected], x, y)) {
+  if (addMode) {
+    boxes.push({
+      id: null,
+      label: "new item",
+      category: "other",
+      confidence: null,
+      bbox: [x, y, x, y],
+      status: "added",
+    });
+    selected = boxes.length - 1;
+    drag = { mode: "resize" };
+  } else if (selected >= 0 && onCorner(boxes[selected], x, y)) {
     drag = { mode: "resize" };
   } else {
     selected = boxAt(x, y);
@@ -174,35 +236,67 @@ canvas.addEventListener("pointermove", (event) => {
     drag.lastX = x;
     drag.lastY = y;
   } else {
-    box.bbox[2] = Math.max(box.bbox[0] + 10, x);
-    box.bbox[3] = Math.max(box.bbox[1] + 10, y);
+    box.bbox[2] = Math.max(box.bbox[0] + 1, x);
+    box.bbox[3] = Math.max(box.bbox[1] + 1, y);
   }
-  box.changed = true;
+  markChanged(box);
   redraw();
 });
 
 canvas.addEventListener("pointerup", () => {
-  if (drag) clampBox(boxes[selected]);
+  if (drag && selected >= 0) {
+    const box = boxes[selected];
+    clampBox(box);
+    const [x1, y1, x2, y2] = box.bbox;
+    if (box.status === "added" && (x2 - x1 < 10 || y2 - y1 < 10)) {
+      boxes.splice(selected, 1); // a click, not a drag: drop the empty box
+      selected = -1;
+    }
+  }
   drag = null;
+  setAddMode(false);
+  redraw();
+});
+
+addButton.addEventListener("click", () => {
+  selected = -1;
+  setAddMode(!addMode);
   redraw();
 });
 
 deleteButton.addEventListener("click", () => {
   if (selected < 0) return;
-  boxes[selected].deleted = true;
+  if (boxes[selected].status === "added") boxes.splice(selected, 1);
+  else boxes[selected].status = "deleted";
   selected = -1;
   redraw();
 });
 
+labelInput.addEventListener("input", () => {
+  if (selected < 0) return;
+  boxes[selected].label = labelInput.value;
+  markChanged(boxes[selected]);
+  redraw();
+});
+
+categorySelect.addEventListener("change", () => {
+  if (selected < 0) return;
+  boxes[selected].category = categorySelect.value;
+  markChanged(boxes[selected]);
+  redraw();
+});
+
 saveButton.addEventListener("click", async () => {
-  const changes = [];
-  for (const box of boxes) {
-    if (box.deleted) {
-      changes.push({ action: "delete", id: box.id });
-    } else if (box.changed) {
-      changes.push({ action: "update", id: box.id, bbox: box.bbox });
+  const pending = boxes.filter((b) => b.status !== "unchanged");
+  const changes = pending.map((box) => {
+    if (box.status === "deleted") return { action: "delete", id: box.id };
+    const fields = { label: box.label, category: box.category, bbox: box.bbox };
+    if (box.status === "added") {
+      return { action: "add", room_id: roomId, ...fields };
     }
-  }
+    return { action: "update", id: box.id, ...fields };
+  });
+
   saveButton.disabled = true;
   message.textContent = "Saving...";
   try {
@@ -216,9 +310,12 @@ saveButton.addEventListener("click", async () => {
       message.textContent = data.error || "Could not save changes.";
       return;
     }
-    boxes = boxes.filter((b) => !b.deleted);
+    data.ids.forEach((id, i) => {
+      pending[i].id = id;
+    });
+    boxes = boxes.filter((b) => b.status !== "deleted");
     boxes.forEach((b) => {
-      b.changed = false;
+      b.status = "unchanged";
     });
     selected = -1;
     displayDetections(boxes);
@@ -232,6 +329,7 @@ saveButton.addEventListener("click", async () => {
 });
 
 function redraw() {
+  if (!photo) return;
   ctx.drawImage(photo, 0, 0);
   const fontSize = Math.max(16, canvas.width / 60);
   ctx.font = `bold ${fontSize}px Arial`;
@@ -239,21 +337,21 @@ function redraw() {
   ctx.lineWidth = Math.max(3, canvas.width / 400);
 
   boxes.forEach((box, i) => {
-    if (box.deleted) return;
+    if (box.status === "deleted") return;
     const [x1, y1, x2, y2] = box.bbox;
-    let color = "#00ff66";
-    if (i === selected) color = "#ff3366";
-    else if (box.changed) color = "#ffaa00";
+    let color = COLORS[box.status];
+    if (i === selected) color = COLORS.selected;
 
     ctx.strokeStyle = color;
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
 
-    const width = ctx.measureText(box.label).width + 8;
+    const text = box.label || "(no label)";
+    const width = ctx.measureText(text).width + 8;
     const labelY = Math.max(0, y1 - fontSize - 8);
     ctx.fillStyle = color;
     ctx.fillRect(x1, labelY, width, fontSize + 8);
     ctx.fillStyle = "#000000";
-    ctx.fillText(box.label, x1 + 4, labelY + 4);
+    ctx.fillText(text, x1 + 4, labelY + 4);
 
     if (i === selected) {
       ctx.fillStyle = color;
@@ -261,6 +359,13 @@ function redraw() {
     }
   });
 
+  selectionControls.hidden = selected < 0;
+  if (selected >= 0) {
+    if (document.activeElement !== labelInput) {
+      labelInput.value = boxes[selected].label;
+    }
+    categorySelect.value = boxes[selected].category;
+  }
   deleteButton.disabled = selected < 0;
-  saveButton.disabled = !boxes.some((b) => b.changed || b.deleted);
+  saveButton.disabled = !boxes.some((b) => b.status !== "unchanged");
 }
