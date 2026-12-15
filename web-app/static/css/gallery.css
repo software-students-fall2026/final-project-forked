@@ -88,3 +88,19 @@
   box-shadow: 0 0 0 2px #c62828;
   background: #fff5f5;
 }
+
+.room { margin-bottom: 2rem; }
+
+.room-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.room-thumb {
+  width: 120px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 6px;
+}
