@@ -1,7 +1,7 @@
 services:
   mongo:
     image: mongo:latest
-    container_name: placeholder-mongo
+    container_name: forked-mongo
     ports:
       - '27017:27017'
     volumes:
@@ -9,19 +9,21 @@ services:
 
   ml-client:
     build: ./machine-learning-client
+    image: ${DOCKERHUB_USERNAME:-local}/forked:ml-client-${IMAGE_TAG:-latest}
     container_name: ml-client
     ports:
       - '6700:6700'
     environment:
-      MONGO_URI: mongodb://mongo:27017/placeholder
+      MONGO_URI: mongodb://mongo:27017/forked
     depends_on:
       - mongo
   
   web-app:
     build: ./web-app
+    image: ${DOCKERHUB_USERNAME:-local}/forked:web-app-${IMAGE_TAG:-latest}
     container_name: web-app
     environment:
-      MONGO_URI: mongodb://mongo:27017/placeholder
+      MONGO_URI: mongodb://mongo:27017/forked
       ML_CLIENT_URL: http://ml-client:6700
     ports:
       - 5000:5000
