@@ -1,5 +1,6 @@
 """Unit tests for the Flask web application (auth, recovery, gallery, upload)."""
 
+import base64
 import io
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
@@ -14,6 +15,7 @@ import auth
 from email_service import send_reset_email
 import gallery
 import rooms
+import stickers
 
 mongomock.gridfs.enable_gridfs_integration()
 
@@ -79,6 +81,7 @@ def fixture_mock_db(monkeypatch):
     monkeypatch.setattr(auth, "get_db", lambda: fake_db)
     monkeypatch.setattr(gallery, "get_db", lambda: fake_db)
     monkeypatch.setattr(rooms, "get_db", lambda: fake_db)
+    monkeypatch.setattr(stickers, "get_db", lambda: fake_db)
     return fake_db
 
 
@@ -297,6 +300,34 @@ def test_room_page_shows_only_that_rooms_stickers(client, mock_db):
     assert logged_out.status_code == 302 and "/login" in logged_out.headers["Location"]
 
 
+def test_decorate_page_only_for_own_rooms_with_photos(client, mock_db):
+    """The decorate editor opens for the user's rooms that have a stored photo."""
+    client.post("/register", data={"username": "decorator", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    dec1, dec2, _, other = upload_rooms(mock_db, uid)
+
+    page = client.get(f"/gallery/rooms/{dec1}/decorate")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert f'data-photo="/rooms/{ROOM_A}/photo"' in html
+    assert f'data-room-key="{dec1}"' in html
+    assert 'id="decorate-canvas"' in html
+    assert "js/decorate.js" in html and "css/decorate.css" in html
+
+    # the room page links to the editor only when there is a photo to decorate
+    assert f"/gallery/rooms/{dec1}/decorate" in client.get(
+        f"/gallery/rooms/{dec1}"
+    ).get_data(as_text=True)
+
+    assert client.get(f"/gallery/rooms/{dec2}/decorate").status_code == 404  # no photo
+    assert client.get(f"/gallery/rooms/{other}/decorate").status_code == 404
+    assert client.get("/gallery/rooms/not-an-id/decorate").status_code == 404
+    client.post("/logout")
+    logged_out = client.get(f"/gallery/rooms/{dec1}/decorate")
+    assert logged_out.status_code == 302 and "/login" in logged_out.headers["Location"]
+
+
 def test_gallery_delete_selected_items(client, mock_db):
     """Users can delete their selected stickers, but not other users' stickers."""
     anon = client.post("/gallery/delete", data={"item_ids": ["a"]})
@@ -430,3 +461,106 @@ def test_upload_failure_stores_no_photo(client, mock_db, monkeypatch):
     )
     assert resp.status_code == 502
     assert mock_db["room_photos.files"].count_documents({}) == 0
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\nfake-sticker"
+PNG_B64 = base64.b64encode(PNG_BYTES).decode("ascii")
+
+
+def upload_sticker_rooms(mock_db, uid):
+    """Two rooms with stickers for `uid`, plus another user's room.
+
+    Returns the predictions' ids as strings: [older room, newer room, other user's].
+    """
+    result = mock_db.predictions.insert_many(
+        [
+            {
+                "user_id": uid,
+                "room_id": ROOM_A,
+                "created_at": datetime(2026, 12, 1, 9, 30, tzinfo=timezone.utc),
+                "items": [
+                    {
+                        "id": "s1",
+                        "label": "chair",
+                        "category": "seating",
+                        "image": PNG_B64,
+                    },
+                    {"id": "s2", "label": "lamp", "image": PNG_B64, "deleted": True},
+                    {"id": "s3", "label": "no picture", "image": None},
+                ],
+            },
+            {
+                "user_id": uid,
+                "created_at": datetime(2026, 12, 2, 9, 30, tzinfo=timezone.utc),
+                "items": [{"id": "s4", "label": "bed", "image": PNG_B64}],
+            },
+            {"user_id": "someone-else", "items": [{"id": "s9", "image": PNG_B64}]},
+        ]
+    )
+    return [str(i) for i in result.inserted_ids]
+
+
+def test_api_rooms_lists_rooms_without_images(client, mock_db):
+    """/api/rooms lists the user's rooms newest first, with counts and photo URLs."""
+    assert client.get("/api/rooms").status_code == 401
+
+    client.post("/register", data={"username": "apirooms", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    older, newer, _ = upload_sticker_rooms(mock_db, uid)
+
+    body = client.get("/api/rooms").get_json()
+    assert [r["key"] for r in body["rooms"]] == [newer, older]
+    newest, oldest = body["rooms"]
+    assert newest["photo"] is None and newest["count"] == 1
+    assert oldest["photo"] == f"/rooms/{ROOM_A}/photo"
+    assert oldest["count"] == 2  # s1 and s3; the deleted s2 isn't counted
+    assert oldest["created_at"].startswith("2026-12-01T09:30")
+    assert PNG_B64 not in client.get("/api/rooms").get_data(as_text=True)
+
+
+def test_api_room_stickers(client, mock_db):
+    """A room's stickers come with image URLs; only the owner can list them."""
+    client.post("/register", data={"username": "apistick", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    older, _, other = upload_sticker_rooms(mock_db, uid)
+
+    body = client.get(f"/api/rooms/{older}/stickers").get_json()
+    # s2 is deleted and s3 has no image, so only s1 can be used
+    assert body["stickers"] == [
+        {
+            "id": "s1",
+            "label": "chair",
+            "category": "seating",
+            "image": "/stickers/s1.png",
+        }
+    ]
+    assert client.get(f"/api/rooms/{other}/stickers").status_code == 404
+    assert client.get("/api/rooms/not-an-id/stickers").status_code == 404
+    client.post("/logout")
+    assert client.get(f"/api/rooms/{older}/stickers").status_code == 401
+
+
+def test_sticker_image_served_to_owner_only(client, mock_db):
+    """Sticker PNGs are served as images, cached privately, and only to their owner."""
+    client.post("/register", data={"username": "stickimg", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    upload_sticker_rooms(mock_db, uid)
+
+    resp = client.get("/stickers/s4.png")
+    assert resp.status_code == 200
+    assert resp.data == PNG_BYTES
+    assert resp.mimetype == "image/png"
+    assert resp.headers["Cache-Control"] == "private, max-age=86400"
+
+    for missing in (
+        "s2",
+        "s3",
+        "s9",
+        "nope",
+    ):  # deleted, no image, other user's, unknown
+        assert client.get(f"/stickers/{missing}.png").status_code == 404
+    client.post("/logout")
+    assert client.get("/stickers/s4.png").status_code == 401
