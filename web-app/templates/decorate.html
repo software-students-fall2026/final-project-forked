@@ -1,3 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Decorate{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/decorate.css' )}}" />
+{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('gallery.room', room_key=room.id) }}">&larr;Back to room</a></p>
+
 <div id="decorator"
      data-photo="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
      data-room-key="{{ room.id }}">
@@ -13,3 +24,4 @@
   </aside>
 </div>
 <script src="{{ url_for('static', filename='js/decorate.js') }}" defer></script>
+{% endblock %}
