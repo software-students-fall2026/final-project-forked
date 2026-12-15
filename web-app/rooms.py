@@ -1,7 +1,6 @@
-"""Room photos: store each uploaded photo in MongoDB and serve it to its owner.
+"""Room photos: store each uploaded photo in MongoDB and serve it to logged in users.
 
-Photos are kept in GridFS (the `room_photos.files` / `room_photos.chunks`
-collections), because a full-size photo can be several MB. Each photo's
+Photos are kept in GridFS, because a full-size photo can be several MB. Each photo's
 GridFS `_id` is its room id, which is also saved on the photo's prediction,
 so every detected item links back to the photo it came from.
 """
@@ -50,21 +49,21 @@ def save_room_photo(room_id, user_id, data, filename, extension):
     )
 
 
-def find_room_photo(room_id, user_id):
-    """The user's stored photo for this room, or None."""
+def find_room_photo(room_id):
+    """The stored photo for this room, or None."""
     try:
         oid = ObjectId(room_id)
     except (InvalidId, TypeError):
         return None
-    return photo_store().find_one({"_id": oid, "metadata.user_id": user_id})
+    return photo_store().find_one({"_id": oid})
 
 
 @rooms_bp.get("/rooms/<room_id>/photo")
 def room_photo(room_id):
-    """Send a room photo, only to the user who uploaded it."""
+    """Send a room photo to any logged in user."""
     if "user_id" not in session:
         abort(401)
-    photo = find_room_photo(room_id, session["user_id"])
+    photo = find_room_photo(room_id)
     if photo is None:
         abort(404)
     response = send_file(
@@ -73,6 +72,8 @@ def room_photo(room_id):
         download_name=photo.filename,
         max_age=3600,
     )
+    # "private": only the user's own browser may cache it, not shared caches;
+    # "nosniff": browsers must treat the file as the image type we say it is
     response.headers["Cache-Control"] = "private, max-age=3600"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response

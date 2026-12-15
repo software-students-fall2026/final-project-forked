@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Room{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}" />
+{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('gallery.public_gallery') }}">Back to public gallery</a>
+
+{% if room.owner_name %}
+<h2>{{ room.owner_name }}'s Room</h2>
+<p><a href="{{ url_for('profile.user_profile', user_id=room.owner_id) }}">View profile</a></p>
+{% else %}
+<h2>Room</h2>
+{% endif %}
+
+{% if room.created_at %}
+<p>Uploaded on {{ room.created_at.strftime('%b %d, %Y') }}</p>
+{% endif %}
+
+{% if room.room_id %}
+<img class="room-photo" src="{{ url_for('rooms.room_photo', room_id=room.room_id) }}" alt="Room photo" />
+{% else %}
+<p>No photo</p>
+{% endif %}
+
+<h3>Stickers</h3>
+
+{% if not room["items"] %}
+<p>This room has no stickers.</p>
+{% endif %}
+
+<ul class="gallery">
+  {% for item in room["items"] %}
+  <li class="gallery-item">
+    {% if item.image %}
+    <div class="sticker">
+      <img src="data:image/png;base64,{{ item.image }}" alt="{{ item.label }}" />
+    </div>
+    {% endif %}
+    <strong>{{ item.label }}</strong>
+    <p>{{ item.category }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

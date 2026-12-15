@@ -1,4 +1,4 @@
-"""Gallery routes: show the items detected in a user's room photos."""
+"""Gallery routes: show a user's own rooms, and everyone's in the public gallery."""
 
 from datetime import datetime, timezone
 
@@ -27,7 +27,7 @@ def room_summary(prediction):
     items = [i for i in prediction.get("items", []) if not i.get("deleted")]
     return {
         "id": str(prediction["_id"]),
-        "room_id": prediction.get("room_id"),  # for the photo; None on old uploads
+        "room_id": prediction.get("room_id"),
         "created_at": prediction.get("created_at"),
         "items": items,
     }
@@ -35,7 +35,11 @@ def room_summary(prediction):
 
 def get_user_rooms(user_id):
     """The user's rooms that still have stickers, newest first."""
-    predictions = get_db().predictions.find({"user_id": user_id}).sort("created_at", -1)
+    predictions = (
+        get_db()
+        .predictions.find({"user_id": user_id}, {"photo": 0})
+        .sort("created_at", -1)
+    )
     return [r for r in map(room_summary, predictions) if r["items"]]
 
 
@@ -45,7 +49,9 @@ def get_user_room(user_id, prediction_id):
         oid = ObjectId(prediction_id)
     except (InvalidId, TypeError):
         return None
-    prediction = get_db().predictions.find_one({"_id": oid, "user_id": user_id})
+    prediction = get_db().predictions.find_one(
+        {"_id": oid, "user_id": user_id}, {"photo": 0}
+    )
     return room_summary(prediction) if prediction else None
 
 
@@ -80,12 +86,68 @@ def decorate(room_key):
     return render_template("decorate.html", room=found)
 
 
-def delete_user_items(user_id, item_ids):
-    """Mark the user's items with these ids as deleted. Returns how many were.
+def get_public_rooms():
+    """Everyone's rooms, newest first."""
+    db = get_db()
 
-    Items stay in their prediction with `deleted: True`, the same way the
-    editor deletes, so the gallery hides them but the record is kept.
-    """
+    usernames = {}
+    for user in db.users.find({}, {"username": 1}):
+        usernames[str(user["_id"])] = user["username"]
+
+    fields = {"user_id": 1, "room_id": 1, "created_at": 1, "items.deleted": 1}
+    predictions = db.predictions.find({}, fields).sort("_id", -1)
+
+    rooms = []
+    for prediction in predictions:
+        summary = room_summary(prediction)
+        summary["owner_id"] = prediction.get("user_id")
+        summary["owner_name"] = usernames.get(summary["owner_id"])
+        rooms.append(summary)
+
+    return rooms
+
+
+@gallery_bp.route("/gallery/public")
+def public_gallery():
+    """Show the rooms of all users."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+    return render_template("public_gallery.html", rooms=get_public_rooms())
+
+
+def get_public_room(room_key):
+    """Show one room from any user."""
+    db = get_db()
+    try:
+        prediction = db.predictions.find_one({"_id": ObjectId(room_key)}, {"photo": 0})
+    except InvalidId:
+        return None
+    if prediction is None:
+        return None
+
+    summary = room_summary(prediction)
+    owner = db.users.find_one(
+        {"_id": ObjectId(prediction.get("user_id"))}, {"username": 1}
+    )
+    if owner:
+        summary["owner_id"] = str(owner["_id"])
+        summary["owner_name"] = owner["username"]
+    return summary
+
+
+@gallery_bp.route("/gallery/public/<room_key>")
+def public_room(room_key):
+    """Show one room from the public gallery."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+    found = get_public_room(room_key)
+    if found is None:
+        abort(404)
+    return render_template("public_room.html", room=found)
+
+
+def delete_user_items(user_id, item_ids):
+    """Mark the user's items with these ids as deleted. Returns how many were."""
     db = get_db()
     now = datetime.now(timezone.utc)
     deleted = 0
