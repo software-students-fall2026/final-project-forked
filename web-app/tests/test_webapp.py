@@ -8,6 +8,7 @@ import pytest
 
 import app as web_app
 import auth
+from email_service import send_reset_email
 import gallery
 
 
@@ -172,8 +173,6 @@ def test_send_reset_email_smtp(monkeypatch):
     mock_smtp = MagicMock()
 
     with patch("email_service.smtplib.SMTP", return_value=mock_smtp):
-        from email_service import send_reset_email  # pylint: disable=import-outside-toplevel
-
         send_reset_email("user@example.com", "http://localhost/reset-password/tok")
 
     smtp_conn = mock_smtp.__enter__.return_value
