@@ -1,0 +1,11 @@
+:root {
+    --accent: #2f5d50;
+    --accent-dark: #234539;
+    --border: #ccc;
+    --muted: #666;
+    --radius: 8px;
+}
+
+body {
+    font-family: "Quicksand", system-ui, sans-serif;
+}
