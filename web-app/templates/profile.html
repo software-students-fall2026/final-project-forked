@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<h2>My Profile</h2>
+
+<p><strong>Username:</strong> {{ username }}</p>
+<p><strong>Email:</strong> {{ email or 'Not set' }}</p>
+<p><strong>Member since:</strong> {{ joined.strftime('%b %d, %Y') }}</p>
+<p><strong>Rooms:</strong> {{ room_count }}</p>
+<p><strong>Stickers:</strong> {{ sticker_count }}</p>
+
+<p><a href="{{ url_for('gallery.gallery') }}">View my gallery</a></p>
+{% endblock %}
