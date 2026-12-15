@@ -1,30 +1,15 @@
-"""Let users correct detected items, and keep a record of every correction."""
+"""Let users fix detected boxes, and keep a record of every fix."""
 
-import os
 from datetime import datetime, timezone
-from functools import lru_cache
 
-import requests
-from bson import ObjectId
-from bson.errors import InvalidId
 from flask import Blueprint, jsonify, request, session
 
 from db import get_db
 
 editor_bp = Blueprint("editor", __name__)
 
-ML_CLIENT_URL = os.getenv("ML_CLIENT_URL", "http://localhost:6700")
-MAX_LABEL = 40
 MIN_SIZE = 5
 MAX_CHANGES = 100
-
-
-@lru_cache(maxsize=1)
-def get_category_names():
-    """Ask the ML client which categories exist (cached after the first call)."""
-    response = requests.get(f"{ML_CLIENT_URL}/categories", timeout=5)
-    response.raise_for_status()
-    return tuple(response.json()["categories"])
 
 
 def clean_box(bbox, image_size=None):
@@ -47,26 +32,16 @@ def clean_box(bbox, image_size=None):
     return [x1, y1, x2, y2]
 
 
-def clean_label(label, category):
-    """Validate a label and category chosen by the user."""
-    label = (label or "").strip() if isinstance(label, str) else ""
-    if not label or len(label) > MAX_LABEL:
-        raise ValueError(f"label must be 1-{MAX_LABEL} characters")
-    if category not in get_category_names():
-        raise ValueError("unknown category")
-    return label, category
-
-
-def own_item(db, item_id, user_id):
-    """Return the user's item, or raise if it isn't theirs or doesn't exist."""
-    try:
-        oid = ObjectId(item_id)
-    except (InvalidId, TypeError) as exc:
-        raise ValueError("invalid item id") from exc
-    item = db.items.find_one({"_id": oid, "user_id": user_id, "deleted": {"$ne": True}})
-    if item is None:
-        raise LookupError("item not found")
-    return item
+def find_item(db, item_id, user_id):
+    """Return (photo document, item) for one of the user's items, or raise."""
+    if not isinstance(item_id, str) or not item_id:
+        raise ValueError("invalid item id")
+    photo = db.predictions.find_one({"user_id": user_id, "items.id": item_id})
+    items = photo.get("items", []) if photo else []
+    for item in items:
+        if item.get("id") == item_id and not item.get("deleted"):
+            return photo, item
+    raise LookupError("item not found")
 
 
 def plan_change(db, user_id, change):
@@ -74,66 +49,41 @@ def plan_change(db, user_id, change):
     if not isinstance(change, dict):
         raise ValueError("each change must be an object")
     action = change.get("action")
-    if action == "add":
-        label, category = clean_label(change.get("label"), change.get("category"))
-        bbox = clean_box(change.get("bbox"))
-        after = {"label": label, "category": category, "bbox": bbox}
-        return {"action": "add", "item": None, "before": None, "after": after}
     if action not in ("update", "delete"):
-        raise ValueError("action must be add, update or delete")
-
-    item = own_item(db, change.get("id"), user_id)
-    before = {k: item.get(k) for k in ("label", "category", "bbox")}
-    if action == "delete":
-        return {"action": "delete", "item": item, "before": before, "after": None}
-    label, category = clean_label(
-        change.get("label", item["label"]), change.get("category", item["category"])
-    )
-    bbox = clean_box(change.get("bbox", item["bbox"]), item.get("image_size"))
-    after = {"label": label, "category": category, "bbox": bbox}
-    return {"action": "update", "item": item, "before": before, "after": after}
+        raise ValueError("action must be update or delete")
+    photo, item = find_item(db, change.get("id"), user_id)
+    after = None
+    if action == "update":
+        after = {"bbox": clean_box(change.get("bbox"), photo.get("image_size"))}
+    return {"action": action, "photo": photo, "item": item, "after": after}
 
 
 def apply_change(db, user_id, plan, now):
-    """Write one checked change, and record it. Returns the item's id."""
-    item = plan["item"]
-    if plan["action"] == "add":
-        result = db.items.insert_one(
-            {**plan["after"], "source": "user", "user_id": user_id, "created_at": now}
-        )
-        item_id, room_id, confidence = result.inserted_id, None, None
+    """Write one checked change inside its photo document, and record it."""
+    photo, item = plan["photo"], plan["item"]
+    if plan["action"] == "delete":
+        update = {"deleted": True}
     else:
-        item_id, room_id = item["_id"], item.get("room_id")
-        confidence = item.get("confidence")
-        update = (
-            {"deleted": True}
-            if plan["action"] == "delete"
-            else {**plan["after"], "edited": True}
-        )
-        db.items.update_one({"_id": item_id}, {"$set": {**update, "updated_at": now}})
-
+        update = {**plan["after"], "edited": True}
+    update["updated_at"] = now
+    db.predictions.update_one(
+        {"_id": photo["_id"], "items.id": item["id"]},
+        {"$set": {f"items.$.{key}": value for key, value in update.items()}},
+    )
     db.corrections.insert_one(
         {
-            "item_id": item_id,
-            "room_id": room_id,
+            "photo_id": photo["_id"],
+            "item_id": item["id"],
+            "room_id": photo.get("room_id"),
             "user_id": user_id,
             "action": plan["action"],
-            "before": plan["before"],
+            "before": {"label": item.get("label"), "bbox": item.get("bbox")},
             "after": plan["after"],
-            "model_confidence": confidence,
+            "model_confidence": item.get("confidence"),
             "created_at": now,
         }
     )
-    return str(item_id)
-
-
-@editor_bp.get("/api/categories")
-def list_categories():
-    """Categories for the editor's dropdown."""
-    try:
-        return jsonify(categories=list(get_category_names()))
-    except requests.RequestException:
-        return jsonify(error="Categories are unavailable."), 502
+    return item["id"]
 
 
 @editor_bp.post("/api/corrections")
@@ -153,8 +103,6 @@ def save_corrections():
         return jsonify(error=str(exc)), 400
     except LookupError as exc:
         return jsonify(error=str(exc)), 404
-    except requests.RequestException:
-        return jsonify(error="Categories are unavailable."), 502
 
     now = datetime.now(timezone.utc)
     ids = [apply_change(db, user_id, plan, now) for plan in plans]
