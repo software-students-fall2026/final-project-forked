@@ -19,4 +19,5 @@ def profile():
         "profile.html",
         username=user["username"],
         email=user.get("email"),
+        joined=user["_id"].generation_time,
     )
