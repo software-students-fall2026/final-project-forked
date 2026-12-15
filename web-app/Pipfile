@@ -10,10 +10,10 @@ pymongo = "*"
 requests = "*"
 
 [dev-packages]
-black = "*"
 pylint = "*"
 pytest = "*"
 mongomock = "*"
+black = "*"
 
 [requires]
 python_version = "3.15"
