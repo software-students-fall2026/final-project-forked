@@ -40,13 +40,13 @@ def get_detector():
     return _DETECTOR
 
 
-ROI = vision.InteractiveSegmenterRegionOfInterest
+ROI = vision.InteractiveSegmenterLegacyRegionOfInterest
 
 
 def load_segmenter():
     """Load the MediaPipe interactive segmenter from models/."""
-    return vision.InteractiveSegmenter.create_from_options(
-        vision.InteractiveSegmenterOptions(
+    return vision.InteractiveSegmenterLegacy.create_from_options(
+        vision.InteractiveSegmenterLegacyOptions(
             base_options=BaseOptions(
                 model_asset_path=str(MODEL_DIR / "magic_touch.tflite")
             ),
@@ -59,9 +59,8 @@ def make_sticker(segmenter, crop):
     """Return a BGRA crop where everything except the item is transparent."""
     roi = ROI(format=ROI.Format.KEYPOINT, keypoint=NormalizedKeypoint(0.5, 0.5))
     mask = segmenter.segment(to_mp_image(crop), roi).category_mask.numpy_view()
-    alpha = np.where(mask > 0, 255, 0).astype(
-        np.uint8
-    )  # check which value is foreground
+    # In the category mask, 0 is the selected item and other values are background.
+    alpha = np.where(mask == 0, 255, 0).astype(np.uint8)
     return np.dstack([crop, alpha])
 
 
