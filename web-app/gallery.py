@@ -8,8 +8,12 @@ gallery_bp = Blueprint("gallery", __name__)
 
 
 def get_user_items(user_id):
-    """Return the user's items, newest first."""
-    return list(get_db().items.find({"user_id": user_id}).sort("created_at", -1))
+    """Return the user's items that weren't deleted, newest first."""
+    return list(
+        get_db()
+        .items.find({"user_id": user_id, "deleted": {"$ne": True}})
+        .sort("created_at", -1)
+    )
 
 
 @gallery_bp.route("/gallery")
