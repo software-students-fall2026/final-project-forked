@@ -7,6 +7,8 @@
 {% endblock %} {% block content %}
 
 <p>Hello, World!</p>
+
+{% if username %}
 <h3>Image upload</h3>
 <form
   method="POST"
@@ -40,4 +42,10 @@
 <ul id="detection-list"></ul>
 
 <script src="{{ url_for('static', filename='js/index.js') }}" defer></script>
+{% else %}
+<p>
+  <a href="{{ url_for('auth.login') }}">Log in</a> or
+  <a href="{{ url_for('auth.register') }}">register</a> to upload room photos and detect furniture.
+</p>
+{% endif %}
 {% endblock %}
