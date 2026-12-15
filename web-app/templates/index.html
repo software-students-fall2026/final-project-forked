@@ -1,24 +1,33 @@
-{% extends "base.html" %}
-
-{% block title %}Home{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}" />
-{% endblock %}
-
-{% block content %}
+{% extends "base.html" %} {% block title %}Home{% endblock %} {% block extra_css
+%}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/index.css') }}"
+/>
+{% endblock %} {% block content %}
 
 <p>Hello, World!</p>
 <h3>Image upload</h3>
-<form method="POST" id="upload-form" action="{{ url_for('upload_image') }}" enctype="multipart/form-data">
-    <input type="file" id="image-file" name="image_file" accept=".jpg,.jpeg,.png,.webp" required>
-    <input type="submit" id="submit-button" value="Submit">
+<form
+  method="POST"
+  id="upload-form"
+  action="{{ url_for('upload_image') }}"
+  enctype="multipart/form-data"
+>
+  <input
+    type="file"
+    id="image-file"
+    name="image_file"
+    accept=".jpg,.jpeg,.png,.webp"
+    required
+  />
+  <input type="submit" id="submit-button" value="Submit" />
 </form>
 
 <p id="message" role="status"></p>
 
 <div class="image-container">
-    <canvas id="detection-canvas" hidden></canvas>
+  <canvas id="detection-canvas" hidden></canvas>
 </div>
 
 <h3>Detected Objects</h3>
