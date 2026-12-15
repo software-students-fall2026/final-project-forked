@@ -55,7 +55,6 @@ def load_segmenter():
     )
 
 
-
 STICKER_GRID = (0.3, 0.5, 0.7)
 
 MAX_BORDER_COVERAGE = 0.25
