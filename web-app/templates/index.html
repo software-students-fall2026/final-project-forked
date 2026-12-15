@@ -33,7 +33,12 @@
 </div>
 
 <div id="editor" hidden>
-  <button type="button" id="delete-button" disabled>Delete selected</button>
+  <button type="button" id="add-button" disabled>Add object</button>
+  <span id="selection-controls" hidden>
+    <input id="label-input" maxlength="40" placeholder="Label" />
+    <select id="category-select"></select>
+    <button type="button" id="delete-button" disabled>Delete selected</button>
+  </span>
   <button type="button" id="save-button" disabled>Save changes</button>
 </div>
 
