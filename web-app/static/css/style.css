@@ -9,3 +9,7 @@
 body {
     font-family: "Quicksand", system-ui, sans-serif;
 }
+
+h1, h2 {
+    font-family: "Archivo Black", system-ui, sans-serif;
+}
