@@ -133,6 +133,15 @@ def public_room(room_key):
         abort(404)
     return render_template("public_room.html", room=found)
 
+@gallery_bp.route("/gallery/decorate/<room_key>")
+def decorate(room_key):
+    """Open any room in the sticker decorator."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+    found = get_public_room(room_key)
+    if found is None or not found.get("room_id"):
+        abort(404)
+    return render_template("decorate.html", room=found)
 
 def delete_user_items(user_id, item_ids):
     """Mark the user's items with these ids as deleted. Returns how many were."""
