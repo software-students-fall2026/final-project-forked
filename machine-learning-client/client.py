@@ -54,7 +54,6 @@ def predict():
                 continue
             item = {**obj, "category": categorize(obj["label"])}
             item["image"] = to_png_base64(crop_item(bgr, obj["bbox"]))
-            db.items.insert_one(
             result = db.items.insert_one(
                 {
                     **item,
