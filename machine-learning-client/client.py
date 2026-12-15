@@ -7,7 +7,13 @@ from flask import Flask, jsonify, request
 
 from categories import CATEGORIES, DEFAULT_CATEGORY, categorize, is_furniture
 from db import get_db
-from vision import decode_image, detect_with_tiles, get_detector
+from vision import (
+    decode_image,
+    detect_with_tiles,
+    get_detector,
+    crop_item,
+    to_png_base64,
+)
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", os.urandom(24))
@@ -47,6 +53,7 @@ def predict():
             if not is_furniture(obj["label"]):
                 continue
             item = {**obj, "category": categorize(obj["label"])}
+            item["image"] = to_png_base64(crop_item(bgr, obj["bbox"]))
             result = db.items.insert_one(
                 {
                     **item,

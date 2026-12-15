@@ -9,12 +9,14 @@ import cv2
 import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
+from mediapipe.tasks.python.components.containers.keypoint import NormalizedKeypoint
 
 MODEL_DIR = Path(__file__).parent / "models"
 SCORE_THRESHOLD = 0.35
 MAX_RESULTS = 25
 
 _DETECTOR = None
+_SEGMENTER = None
 
 
 def load_detector():
@@ -36,6 +38,38 @@ def get_detector():
     if _DETECTOR is None:
         _DETECTOR = load_detector()
     return _DETECTOR
+
+
+ROI = vision.InteractiveSegmenterLegacyRegionOfInterest
+
+
+def load_segmenter():
+    """Load the MediaPipe interactive segmenter from models/."""
+    return vision.InteractiveSegmenterLegacy.create_from_options(
+        vision.InteractiveSegmenterLegacyOptions(
+            base_options=BaseOptions(
+                model_asset_path=str(MODEL_DIR / "magic_touch.tflite")
+            ),
+            output_category_mask=True,
+        )
+    )
+
+
+def make_sticker(segmenter, crop):
+    """Return a BGRA crop where everything except the item is transparent."""
+    roi = ROI(format=ROI.Format.KEYPOINT, keypoint=NormalizedKeypoint(0.5, 0.5))
+    mask = segmenter.segment(to_mp_image(crop), roi).category_mask.numpy_view()
+    # In the category mask, 0 is the selected item and other values are background.
+    alpha = np.where(mask == 0, 255, 0).astype(np.uint8)
+    return np.dstack([crop, alpha])
+
+
+def get_segmenter():
+    """Load the segmenter on first use and reuse it afterwards."""
+    global _SEGMENTER  # pylint: disable=global-statement
+    if _SEGMENTER is None:
+        _SEGMENTER = load_segmenter()
+    return _SEGMENTER
 
 
 def decode_image(encoded):
@@ -148,3 +182,19 @@ def remove_duplicates(detections, iou_threshold=0.3):
             filtered.append(objects[index])
 
     return filtered
+
+
+def crop_item(bgr, bbox, pad=0.05):
+    """Cut an item out of the photo using its bounding box, with a little padding."""
+    h, w = bgr.shape[:2]
+    x1, y1, x2, y2 = bbox
+    px, py = int((x2 - x1) * pad), int((y2 - y1) * pad)
+    x1, y1 = max(0, x1 - px), max(0, y1 - py)
+    x2, y2 = min(w, x2 + px), min(h, y2 + py)
+    return bgr[y1:y2, x1:x2]
+
+
+def to_png_base64(image):
+    """Encode an image as a base64 PNG string, or None if encoding fails."""
+    ok, buf = cv2.imencode(".png", image)
+    return base64.b64encode(buf).decode("ascii") if ok else None
