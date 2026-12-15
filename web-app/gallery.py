@@ -103,12 +103,39 @@ def public_gallery():
     return render_template("public_gallery.html", rooms=get_public_rooms())
 
 
-def delete_user_items(user_id, item_ids):
-    """Mark the user's items with these ids as deleted. Returns how many were.
+def get_public_room(room_key):
+    """Show one room from any user."""
+    db = get_db()
+    try:
+        prediction = db.predictions.find_one({"_id": ObjectId(room_key)}, {"photo": 0})
+    except InvalidId:
+        return None
+    if prediction is None:
+        return None
 
-    Items stay in their prediction with `deleted: True`, the same way the
-    editor deletes, so the gallery hides them but the record is kept.
-    """
+    summary = room_summary(prediction)
+    owner = db.users.find_one(
+        {"_id": ObjectId(prediction.get("user_id"))}, {"username": 1}
+    )
+    if owner:
+        summary["owner_id"] = str(owner["_id"])
+        summary["owner_name"] = owner["username"]
+    return summary
+
+
+@gallery_bp.route("/gallery/public/<room_key>")
+def public_room(room_key):
+    """Show one room from the public gallery."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+    found = get_public_room(room_key)
+    if found is None:
+        abort(404)
+    return render_template("public_room.html", room=found)
+
+
+def delete_user_items(user_id, item_ids):
+    """Mark the user's items with these ids as deleted. Returns how many were."""
     db = get_db()
     now = datetime.now(timezone.utc)
     deleted = 0
