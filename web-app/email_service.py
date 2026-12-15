@@ -1,50 +1,50 @@
-"""Email queuing and optional SMTP delivery."""
+"""Password reset token generation and SMTP delivery."""
 
-from datetime import datetime, timezone
 from email.message import EmailMessage
 import os
 import smtplib
 
 from flask import current_app
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from db import get_db
+RESET_SALT = "password-reset"
 
 
-def send_and_log_email(
-    to_email: str, subject: str, body: str, user_id: str | None = None
-) -> str:
-    """Store an email record in MongoDB and send via SMTP if configured."""
+def generate_reset_token(email: str) -> str:
+    """Create a signed, URL-safe password reset token."""
+    serializer = URLSafeTimedSerializer(current_app.secret_key)
+    return serializer.dumps(email, salt=RESET_SALT)
+
+
+def verify_reset_token(token: str, max_age: int = 3600) -> str | None:
+    """Return the email inside a valid token, or None if invalid/expired."""
+    serializer = URLSafeTimedSerializer(current_app.secret_key)
+    try:
+        return serializer.loads(token, salt=RESET_SALT, max_age=max_age)
+    except (SignatureExpired, BadSignature):
+        return None
+
+
+def send_reset_email(to_email: str, reset_url: str) -> None:
+    """Send a password reset link via SMTP, or log it when SMTP is unconfigured."""
     mail_user = os.getenv("MAIL_USERNAME")
     mail_pass = os.getenv("MAIL_PASSWORD")
     mail_server = os.getenv("MAIL_SERVER", "smtp.gmail.com")
     mail_port = int(os.getenv("MAIL_PORT", "587"))
 
-    status = "queued"
-    if mail_user and mail_pass:
-        try:
-            msg = EmailMessage()
-            msg["Subject"] = subject
-            msg["From"] = mail_user
-            msg["To"] = to_email
-            msg.set_content(body)
+    if not mail_user or not mail_pass:
+        current_app.logger.info("Password reset link for %s: %s", to_email, reset_url)
+        return
 
-            with smtplib.SMTP(mail_server, mail_port, timeout=10) as smtp:
-                smtp.starttls()
-                smtp.login(mail_user, mail_pass)
-                smtp.send_message(msg)
-            status = "sent"
-        except smtplib.SMTPException:
-            current_app.logger.exception("Failed to send email to %s", to_email)
-            status = "failed"
-
-    result = get_db().emails.insert_one(
-        {
-            "user_id": user_id,
-            "to_email": to_email,
-            "subject": subject,
-            "body": body,
-            "status": status,
-            "created_at": datetime.now(timezone.utc),
-        }
+    msg = EmailMessage()
+    msg["Subject"] = "Password Reset Request"
+    msg["From"] = mail_user
+    msg["To"] = to_email
+    msg.set_content(
+        f"Click the link below to reset your password (expires in 1 hour):\n\n{reset_url}"
     )
-    return str(result.inserted_id)
+
+    with smtplib.SMTP(mail_server, mail_port, timeout=10) as smtp:
+        smtp.starttls()
+        smtp.login(mail_user, mail_pass)
+        smtp.send_message(msg)
