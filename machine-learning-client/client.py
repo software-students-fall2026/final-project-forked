@@ -59,7 +59,7 @@ def predict():
 
             item = {
                 **obj,
-                "id": str(ObjectId()), 
+                "id": str(ObjectId()),
                 "category": categorize(obj["label"]),
                 "image": to_png_base64(crop_item(bgr, obj["bbox"])),
                 "source": "model",
