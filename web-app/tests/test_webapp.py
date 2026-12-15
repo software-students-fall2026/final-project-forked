@@ -300,6 +300,34 @@ def test_room_page_shows_only_that_rooms_stickers(client, mock_db):
     assert logged_out.status_code == 302 and "/login" in logged_out.headers["Location"]
 
 
+def test_decorate_page_only_for_own_rooms_with_photos(client, mock_db):
+    """The decorate editor opens for the user's rooms that have a stored photo."""
+    client.post("/register", data={"username": "decorator", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    dec1, dec2, _, other = upload_rooms(mock_db, uid)
+
+    page = client.get(f"/gallery/rooms/{dec1}/decorate")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert f'data-photo="/rooms/{ROOM_A}/photo"' in html
+    assert f'data-room-key="{dec1}"' in html
+    assert 'id="decorate-canvas"' in html
+    assert "js/decorate.js" in html and "css/decorate.css" in html
+
+    # the room page links to the editor only when there is a photo to decorate
+    assert f"/gallery/rooms/{dec1}/decorate" in client.get(
+        f"/gallery/rooms/{dec1}"
+    ).get_data(as_text=True)
+
+    assert client.get(f"/gallery/rooms/{dec2}/decorate").status_code == 404  # no photo
+    assert client.get(f"/gallery/rooms/{other}/decorate").status_code == 404
+    assert client.get("/gallery/rooms/not-an-id/decorate").status_code == 404
+    client.post("/logout")
+    logged_out = client.get(f"/gallery/rooms/{dec1}/decorate")
+    assert logged_out.status_code == 302 and "/login" in logged_out.headers["Location"]
+
+
 def test_gallery_delete_selected_items(client, mock_db):
     """Users can delete their selected stickers, but not other users' stickers."""
     anon = client.post("/gallery/delete", data={"item_ids": ["a"]})

@@ -8,6 +8,10 @@ let placements = [];   // every sticker on the canvas, in drawing order (last = 
 let selected = null;   // the placement currently selected, or null
 let drag = null;       // what the current drag is doing: move / resize / rotate
 
+function drawSelection(p) {
+    
+}
+
 function draw(withHandles = true) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(photo, 0, 0);
@@ -49,3 +53,19 @@ function hitSticker(pt) {
   }
   return null;
 }
+
+async function loadImage(src) {
+    const img = new Image();
+    img.src = src;
+    await img.decode()
+    return img;
+}
+
+async function init() {
+    photo = await loadImage(root.dataset.photo);
+    canvas.width = photo.naturalWidth;
+    canvas.height = photo.naturalHeight;
+    draw();
+}
+
+init()
