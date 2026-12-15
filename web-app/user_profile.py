@@ -7,6 +7,7 @@ from db import get_db
 
 profile_bp = Blueprint("profile", __name__)
 
+
 def count_rooms_and_stickers(user_id):
     """Count the user's rooms and stickers, skipping deleted ones."""
     room_count = 0
@@ -28,6 +29,7 @@ def count_rooms_and_stickers(user_id):
 
     return room_count, sticker_count
 
+
 @profile_bp.route("/profile")
 def profile():
     """Show the profile page."""
@@ -38,7 +40,7 @@ def profile():
     user = get_db().users.find_one({"_id": ObjectId(user_id)})
 
     room_count, sticker_count = count_rooms_and_stickers(user_id)
-    
+
     return render_template(
         "profile.html",
         username=user["username"],
