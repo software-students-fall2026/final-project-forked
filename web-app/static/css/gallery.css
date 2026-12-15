@@ -166,3 +166,7 @@
   object-fit: contain;
   border-radius: 8px;
 }
+
+.decorate-link {
+  margin-left: auto
+}
