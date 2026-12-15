@@ -191,9 +191,32 @@ def test_gallery_requires_login_and_shows_items(client, mock_db):
     with client.session_transaction() as sess:
         uid = sess["user_id"]
 
-    mock_db.items.insert_one({"user_id": uid, "label": "desk lamp", "created_at": 1})
+    mock_db.predictions.insert_many(
+        [
+            {
+                "user_id": uid,
+                "created_at": 1,
+                "items": [
+                    {"id": "a", "label": "desk lamp", "category": "decor"},
+                    {"id": "b", "label": "old couch", "deleted": True},
+                ],
+            },
+            {
+                "user_id": uid,
+                "created_at": 2,
+                "items": [{"id": "c", "label": "armchair", "image": "aW1n"}],
+            },
+            {"user_id": "someone-else", "items": [{"id": "d", "label": "piano"}]},
+        ]
+    )
     authed = client.get("/gallery")
     assert authed.status_code == 200
+    page = authed.get_data(as_text=True)
+    assert "desk lamp" in page and "armchair" in page
+    assert page.index("armchair") < page.index("desk lamp")  # newest first
+    assert "data:image/png;base64,aW1n" in page
+    assert "old couch" not in page  # deleted
+    assert "piano" not in page  # another user's
 
 
 def test_upload_image_validation_and_save(client, tmp_path, monkeypatch):

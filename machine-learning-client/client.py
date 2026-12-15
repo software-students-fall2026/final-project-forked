@@ -12,12 +12,29 @@ from vision import (
     decode_image,
     detect_with_tiles,
     get_detector,
+    get_segmenter,
+    crop_edges,
     crop_item,
+    make_sticker,
     to_png_base64,
 )
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", os.urandom(24))
+
+
+def sticker_png(segmenter, crop, photo_edges=()):
+    """Cut the item out as a transparent PNG; fall back to the plain crop."""
+    if crop.size == 0:
+        return None
+    try:
+        sticker = make_sticker(segmenter, crop, photo_edges)
+    except (RuntimeError, ValueError):
+        app.logger.exception("segmentation failed; saving the plain crop")
+        return to_png_base64(crop)
+    if not sticker[..., 3].any():  # mask found nothing: keep the whole crop
+        return to_png_base64(crop)
+    return to_png_base64(sticker)
 
 
 @app.get("/categories")
@@ -47,6 +64,7 @@ def predict():
 
     db = get_db()
     detector = get_detector()
+    segmenter = get_segmenter()
     results = []
 
     for bgr in decoded:
@@ -61,7 +79,11 @@ def predict():
                 **obj,
                 "id": str(ObjectId()),
                 "category": categorize(obj["label"]),
-                "image": to_png_base64(crop_item(bgr, obj["bbox"])),
+                "image": sticker_png(
+                    segmenter,
+                    crop_item(bgr, obj["bbox"]),
+                    crop_edges(bgr, obj["bbox"]),
+                ),
                 "source": "model",
                 "detected": {
                     "label": obj["label"],

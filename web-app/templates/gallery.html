@@ -13,8 +13,15 @@
 <ul class="gallery">
   {% for item in items %}
   <li class="gallery-item">
+    <div class="sticker">
+      {% if item.image %}
+      <img src="data:image/png;base64,{{ item.image }}" alt="{{ item.label }}" loading="lazy" />
+      {% else %}
+      <span class="sticker-missing">No image</span>
+      {% endif %}
+    </div>
     <strong>{{ item.label }}</strong>
-    <span>{{ item.category }}</span>
+    <span class="sticker-category">{{ item.category }}</span>
   </li>
   {% endfor %}
 </ul>

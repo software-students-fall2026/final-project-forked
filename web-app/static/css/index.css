@@ -1,0 +1,22 @@
+.image-container {
+  display: flex;
+  justify-content: center;
+}
+
+/*
+ * The canvas is drawn at the photo's full resolution (index.js sets
+ * canvas.width/height to the image's natural size). These rules only limit
+ * how big it is displayed, keeping its aspect ratio, so no detail is lost.
+ */
+#detection-canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 80vh;
+}
+
+/* keep the `hidden` attribute working, since display: block above overrides it */
+#detection-canvas[hidden] {
+  display: none;
+}
