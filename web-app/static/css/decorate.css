@@ -1,0 +1,21 @@
+/*
+ * The canvas is drawn at the room photo's full resolution (decorate.js sets
+ * canvas.width/height to the photo's natural size). These rules only limit
+ * how big it is displayed, keeping its aspect ratio, so no detail is lost.
+ */
+#decorate-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 75vh;
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  /* lets dragging on touch screens move stickers instead of scrolling the page */
+  touch-action: none;
+}
+
+.decorate-toolbar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
