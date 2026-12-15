@@ -64,6 +64,16 @@ def profile():
     return show_profile(user)
 
 
+@profile_bp.route("/users")
+def user_list():
+    """List all the users."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+
+    users = list(get_db().users.find({}, {"username": 1}))
+    return render_template("users.html", users=users)
+
+
 @profile_bp.route("/users/<user_id>")
 def user_profile(user_id):
     """Show the profile of any user."""
