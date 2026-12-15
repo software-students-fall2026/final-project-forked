@@ -17,6 +17,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from auth import auth_bp
+from editor import editor_bp
 from gallery import gallery_bp
 
 # from db import get_db
@@ -27,6 +28,7 @@ app.config["UPLOAD_EXTENSIONS"] = [".jpg", ".png", ".svg", ".webp"]
 app.logger.setLevel(logging.INFO)
 app.register_blueprint(auth_bp)
 app.register_blueprint(gallery_bp)
+app.register_blueprint(editor_bp)
 
 ML_CLIENT_URL = os.getenv("ML_CLIENT_URL", "http://localhost:6700")
 
