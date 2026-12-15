@@ -1,0 +1,45 @@
+:root {
+    --accent: #2f5d50;
+    --accent-dark: #234539;
+    --border: #ccc;
+    --muted: #666;
+    --radius: 8px;
+}
+
+body {
+    font-family: "Quicksand", system-ui, sans-serif;
+}
+
+h1, h2 {
+    font-family: "Archivo Black", system-ui, sans-serif;
+}
+
+.button-link:hover,
+.button:hover {
+    background: var(--acent-dark);
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.button-link:hover,
+.button:hover {
+    background: var(--acent-dark);
+}
+
+.button:disabled {
+  background: #ddd;
+  border-color: #ddd;
+  color: #888;
+  cursor: not-allowed;
+}
+
+.button.secondary {
+  background: #fff;
+  color: var(--accent);
+}
