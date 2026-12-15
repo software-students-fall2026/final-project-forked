@@ -191,11 +191,77 @@ def test_gallery_requires_login_and_shows_items(client, mock_db):
     with client.session_transaction() as sess:
         uid = sess["user_id"]
 
-    mock_db.predictions.insert_one(
-        {"user_id": uid, "created_at": 1, "items": [{"id": "i1", "label": "desk lamp"}]}
+    mock_db.predictions.insert_many(
+        [
+            {
+                "user_id": uid,
+                "created_at": 1,
+                "items": [
+                    {"id": "a", "label": "desk lamp", "category": "decor"},
+                    {"id": "b", "label": "old couch", "deleted": True},
+                ],
+            },
+            {
+                "user_id": uid,
+                "created_at": 2,
+                "items": [{"id": "c", "label": "armchair", "image": "aW1n"}],
+            },
+            {"user_id": "someone-else", "items": [{"id": "d", "label": "piano"}]},
+        ]
     )
     authed = client.get("/gallery")
     assert authed.status_code == 200
+    page = authed.get_data(as_text=True)
+    assert "desk lamp" in page and "armchair" in page
+    assert page.index("armchair") < page.index("desk lamp")  # newest first
+    assert "data:image/png;base64,aW1n" in page
+    assert "old couch" not in page  # deleted
+    assert "piano" not in page  # another user's
+
+
+def test_gallery_delete_selected_items(client, mock_db):
+    """Users can delete their selected stickers, but not other users' stickers."""
+    anon = client.post("/gallery/delete", data={"item_ids": ["a"]})
+    assert anon.status_code == 302 and "/login" in anon.headers["Location"]
+
+    client.post("/register", data={"username": "deluser", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    mock_db.predictions.insert_many(
+        [
+            {
+                "user_id": uid,
+                "created_at": 1,
+                "items": [
+                    {"id": "a", "label": "desk lamp"},
+                    {"id": "b", "label": "armchair"},
+                    {"id": "c", "label": "bookshelf"},
+                ],
+            },
+            {"user_id": "someone-else", "items": [{"id": "d", "label": "piano"}]},
+        ]
+    )
+
+    resp = client.post(
+        "/gallery/delete",
+        data={"item_ids": ["a", "c", "d", "missing"]},
+        follow_redirects=True,
+    )
+    page = resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    assert (
+        "Deleted 2 stickers." in page
+    )  # "d" is another user's, "missing" doesn't exist
+    assert "armchair" in page
+    assert "desk lamp" not in page and "bookshelf" not in page
+
+    mine = mock_db.predictions.find_one({"user_id": uid})["items"]
+    assert [i.get("deleted", False) for i in mine] == [True, False, True]
+    other = mock_db.predictions.find_one({"user_id": "someone-else"})["items"][0]
+    assert not other.get("deleted")
+
+    empty = client.post("/gallery/delete", data={}, follow_redirects=True)
+    assert "Select at least one sticker" in empty.get_data(as_text=True)
 
 
 def test_upload_image_validation_and_save(client, tmp_path, monkeypatch):

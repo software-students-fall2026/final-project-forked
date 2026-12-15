@@ -7,9 +7,84 @@
 }
 
 .gallery-item {
+  position: relative;
+  cursor: pointer;
+  height: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   padding: 1rem;
   border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.sticker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 140px;
+  margin-bottom: 0.5rem;
+  border-radius: 6px;
+  /* light checkerboard so the sticker's transparent edges show */
+  background-color: #fafafa;
+  background-image:
+    linear-gradient(45deg, #eee 25%, transparent 25%),
+    linear-gradient(-45deg, #eee 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eee 75%),
+    linear-gradient(-45deg, transparent 75%, #eee 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.sticker img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  /* white outline + shadow for a sticker look */
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+}
+
+.sticker-missing,
+.sticker-category {
+  color: #666;
+  font-size: 0.9rem;
+}
+
+/* selecting stickers to delete */
+.gallery-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.gallery-toolbar #delete-selected {
+  margin-left: auto;
+  background: #c62828;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+.gallery-toolbar #delete-selected:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+.sticker-select {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: #c62828;
+}
+
+.gallery-item:has(.sticker-select:checked) {
+  border-color: #c62828;
+  box-shadow: 0 0 0 2px #c62828;
+  background: #fff5f5;
 }

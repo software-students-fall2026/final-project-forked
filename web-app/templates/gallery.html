@@ -8,14 +8,62 @@ extra_css %}
 <h2>My Gallery</h2>
 
 {% if items %}
-<ul class="gallery">
-  {% for item in items %}
-  <li class="gallery-item">
-    <strong>{{ item.label }}</strong>
-    <span>{{ item.category }}</span>
-  </li>
-  {% endfor %}
-</ul>
+<form id="gallery-form" method="POST" action="{{ url_for('gallery.delete_items') }}">
+  <div class="gallery-toolbar">
+    <span id="selected-count">Click stickers to select them.</span>
+    <button type="button" id="clear-selection" hidden>Clear</button>
+    <button type="submit" id="delete-selected" disabled>Delete selected</button>
+  </div>
+
+  <ul class="gallery">
+    {% for item in items %}
+    <li>
+      <label class="gallery-item">
+        <input type="checkbox" class="sticker-select" name="item_ids" value="{{ item.id }}" />
+        <div class="sticker">
+          {% if item.image %}
+          <img src="data:image/png;base64,{{ item.image }}" alt="{{ item.label }}" loading="lazy" />
+          {% else %}
+          <span class="sticker-missing">No image</span>
+          {% endif %}
+        </div>
+        <strong>{{ item.label }}</strong>
+        <span class="sticker-category">{{ item.category }}</span>
+      </label>
+    </li>
+    {% endfor %}
+  </ul>
+</form>
+
+<script>
+  (function () {
+    const form = document.getElementById("gallery-form");
+    const boxes = form.querySelectorAll(".sticker-select");
+    const count = document.getElementById("selected-count");
+    const del = document.getElementById("delete-selected");
+    const clear = document.getElementById("clear-selection");
+
+    function update() {
+      const n = form.querySelectorAll(".sticker-select:checked").length;
+      count.textContent = n ? `${n} selected` : "Click stickers to select them.";
+      del.disabled = n === 0;
+      clear.hidden = n === 0;
+    }
+
+    boxes.forEach((box) => box.addEventListener("change", update));
+    clear.addEventListener("click", () => {
+      boxes.forEach((box) => (box.checked = false));
+      update();
+    });
+    form.addEventListener("submit", (event) => {
+      const n = form.querySelectorAll(".sticker-select:checked").length;
+      if (!confirm(`Delete ${n} sticker${n === 1 ? "" : "s"}? This can't be undone from the gallery.`)) {
+        event.preventDefault();
+      }
+    });
+    update();
+  })();
+</script>
 {% else %}
 <p>
   No items yet. <a href="{{ url_for('index') }}">Upload a room photo</a> to get
