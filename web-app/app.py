@@ -7,12 +7,12 @@ import os
 import requests
 from flask import (
     Flask,
-    abort,
-    redirect,
+    # abort,
+    # redirect,
     render_template,
     request,
     session,
-    url_for,
+    # url_for,
     jsonify
 )
 from werkzeug.utils import secure_filename
@@ -50,7 +50,7 @@ def upload_image():
 
     if not uploaded_image or not secure_filename(uploaded_image.filename):
         return jsonify(error="No image uploaded."), 400
-    
+
     imagename = secure_filename(uploaded_image.filename)
 
     image_ext = os.path.splitext(imagename)[1].lower()
