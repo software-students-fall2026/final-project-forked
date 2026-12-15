@@ -21,6 +21,10 @@
 {% endif %}
 
 {% if room.room_id %}
+<p><a href="{{ url_for('gallery.decorate', room_key=room.id) }}">Decorate this room</a></p>
+<img class="room-photo" src="{{ url_for('rooms.room_photo', room_id=room.room_id) }}" alt="Room photo" />
+{% else %}
+{% if room.room_id %}
 <img class="room-photo" src="{{ url_for('rooms.room_photo', room_id=room.room_id) }}" alt="Room photo" />
 {% else %}
 <p>No photo</p>
