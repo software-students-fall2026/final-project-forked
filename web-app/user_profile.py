@@ -1,7 +1,8 @@
 """Profile page for the logged in user."""
 
 from bson import ObjectId
-from flask import Blueprint, redirect, render_template, session, url_for
+from bson.errors import InvalidId
+from flask import Blueprint, redirect, render_template, session, url_for, abort
 
 from db import get_db
 
@@ -30,6 +31,27 @@ def count_rooms_and_stickers(user_id):
     return room_count, sticker_count
 
 
+def show_profile(user):
+    """Render the profile page for a user."""
+    user_id = str(user["_id"])
+    room_count, sticker_count = count_rooms_and_stickers(user_id)
+
+    is_me = user_id == session["user_id"]
+    email = None
+    if is_me:
+        email = user.get("email")
+
+    return render_template(
+        "profile.html",
+        is_me=is_me,
+        username=user["username"],
+        email=email,
+        joined=user["_id"].generation_time,
+        room_count=room_count,
+        sticker_count=sticker_count,
+    )
+
+
 @profile_bp.route("/profile")
 def profile():
     """Show the profile page."""
@@ -39,13 +61,21 @@ def profile():
     user_id = session["user_id"]
     user = get_db().users.find_one({"_id": ObjectId(user_id)})
 
-    room_count, sticker_count = count_rooms_and_stickers(user_id)
+    return show_profile(user)
 
-    return render_template(
-        "profile.html",
-        username=user["username"],
-        email=user.get("email"),
-        joined=user["_id"].generation_time,
-        room_count=room_count,
-        sticker_count=sticker_count,
-    )
+
+@profile_bp.route("/users/<user_id>")
+def user_profile(user_id):
+    """Show the profile of any user."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+
+    try:
+        user = get_db().users.find_one({"_id": ObjectId(user_id)})
+    except InvalidId:
+        abort(404)
+
+    if user is None:
+        abort(404)
+
+    return show_profile(user)
