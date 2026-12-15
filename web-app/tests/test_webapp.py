@@ -4,12 +4,17 @@ import io
 from unittest.mock import MagicMock, patch
 
 import mongomock
+import mongomock.gridfs
 import pytest
+import requests
 
 import app as web_app
 import auth
 from email_service import send_reset_email
 import gallery
+import rooms
+
+mongomock.gridfs.enable_gridfs_integration()
 
 
 @pytest.fixture(name="mock_db")
@@ -18,6 +23,7 @@ def fixture_mock_db(monkeypatch):
     fake_db = mongomock.MongoClient().db
     monkeypatch.setattr(auth, "get_db", lambda: fake_db)
     monkeypatch.setattr(gallery, "get_db", lambda: fake_db)
+    monkeypatch.setattr(rooms, "get_db", lambda: fake_db)
     return fake_db
 
 
@@ -264,25 +270,81 @@ def test_gallery_delete_selected_items(client, mock_db):
     assert "Select at least one sticker" in empty.get_data(as_text=True)
 
 
-def test_upload_image_validation_and_save(client, tmp_path, monkeypatch):
-    """Upload requires login, rejects disallowed extensions, and saves valid files."""
+def test_upload_image_validation(client):
+    """Upload requires login and rejects missing, disallowed or empty files."""
     anon = client.post("/api/upload")
-    assert anon.status_code == 302
+    assert anon.status_code == 401
 
     client.post("/register", data={"username": "upuser", "password": "pw"})
-    monkeypatch.chdir(tmp_path)
-
-    bad_ext = client.post(
+    for name, data in [("malware.exe", b"data"), ("drawing.svg", b"<svg/>")]:
+        bad = client.post(
+            "/api/upload",
+            data={"image_file": (io.BytesIO(data), name)},
+            content_type="multipart/form-data",
+        )
+        assert bad.status_code == 400
+    empty = client.post(
         "/api/upload",
-        data={"image_file": (io.BytesIO(b"data"), "malware.exe")},
+        data={"image_file": (io.BytesIO(b""), "room.jpg")},
         content_type="multipart/form-data",
     )
-    assert bad_ext.status_code == 400
+    assert empty.status_code == 400
 
-    good_img = client.post(
+
+def fake_ml_response(results):
+    """A stand-in for the ML client's /predict response."""
+    response = MagicMock()
+    response.json.return_value = {"results": results}
+    return response
+
+
+def test_upload_saves_room_photo_and_serves_it_to_owner(client, monkeypatch):
+    """A successful upload stores the photo under a room id sent to the ML client."""
+    client.post("/register", data={"username": "photouser", "password": "pw"})
+    sent = {}
+
+    def fake_post(url, json, timeout):  # pylint: disable=redefined-outer-name
+        sent.update(url=url, json=json, timeout=timeout)
+        return fake_ml_response([[{"id": "x", "label": "bed"}]])
+
+    monkeypatch.setattr(web_app.requests, "post", fake_post)
+    resp = client.post(
         "/api/upload",
-        data={"image_file": (io.BytesIO(b"fake-jpg"), "room.jpg")},
+        data={"image_file": (io.BytesIO(b"fake-jpg-bytes"), "my room.jpg")},
         content_type="multipart/form-data",
     )
-    assert good_img.status_code == 302
-    assert (tmp_path / "room.jpg").exists()
+    assert resp.status_code == 200
+    body = resp.get_json()
+    room_id = body["room_id"]
+    assert body["results"] == [[{"id": "x", "label": "bed"}]]
+    assert sent["url"].endswith("/predict")
+    assert sent["json"]["room_id"] == room_id
+
+    photo = client.get(f"/rooms/{room_id}/photo")
+    assert photo.status_code == 200
+    assert photo.data == b"fake-jpg-bytes"
+    assert photo.mimetype == "image/jpeg"
+    assert photo.headers["X-Content-Type-Options"] == "nosniff"
+
+    assert client.get("/rooms/not-an-id/photo").status_code == 404
+    client.post("/logout")
+    assert client.get(f"/rooms/{room_id}/photo").status_code == 401
+    client.post("/register", data={"username": "otheruser", "password": "pw"})
+    assert client.get(f"/rooms/{room_id}/photo").status_code == 404
+
+
+def test_upload_failure_stores_no_photo(client, mock_db, monkeypatch):
+    """If the ML client fails, the upload returns 502 and no photo is kept."""
+    client.post("/register", data={"username": "failuser", "password": "pw"})
+
+    def failing_post(*_args, **_kwargs):
+        raise requests.ConnectionError("ml-client is down")
+
+    monkeypatch.setattr(web_app.requests, "post", failing_post)
+    resp = client.post(
+        "/api/upload",
+        data={"image_file": (io.BytesIO(b"fake-jpg-bytes"), "room.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 502
+    assert mock_db["room_photos.files"].count_documents({}) == 0

@@ -20,16 +20,20 @@ from werkzeug.utils import secure_filename
 from auth import auth_bp
 from editor import editor_bp
 from gallery import gallery_bp
+from rooms import new_room_id, rooms_bp, save_room_photo
 
 # from db import get_db
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-secret-change-in-prod")
-app.config["UPLOAD_EXTENSIONS"] = [".jpg", ".jpeg", ".png", ".svg", ".webp"]
+# .svg isn't allowed: the ML client (OpenCV) can't read it, and stored SVGs
+# could run scripts when served back from our own site.
+app.config["UPLOAD_EXTENSIONS"] = [".jpg", ".jpeg", ".png", ".webp"]
 app.logger.setLevel(logging.INFO)
 app.register_blueprint(auth_bp)
 app.register_blueprint(gallery_bp)
 app.register_blueprint(editor_bp)
+app.register_blueprint(rooms_bp)
 
 ML_CLIENT_URL = os.getenv("ML_CLIENT_URL", "http://localhost:6700")
 
@@ -42,7 +46,12 @@ def index():
 
 @app.route("/api/upload", methods=["POST", "GET"])
 def upload_image():
-    """Forward an uploaded image to the ML client, then save it locally."""
+    """Send an uploaded room photo to the ML client, then store the photo.
+
+    The photo gets a room id, which the ML client saves on its prediction, so
+    each detected item links back to the stored photo. The photo is only
+    stored once detection succeeded, so failed uploads leave nothing behind.
+    """
     if "username" not in session:
         return jsonify(error="Please log in first."), 401
 
@@ -63,12 +72,14 @@ def upload_image():
         return jsonify(error="Image is empty."), 400
 
     encoded_image = base64.b64encode(image_data).decode("ascii")
+    room_id = new_room_id()
     try:
         response = requests.post(
             f"{ML_CLIENT_URL}/predict",
             json={
                 "image": [encoded_image],
                 "user_id": session.get("user_id"),
+                "room_id": room_id,
             },
             timeout=30,
         )
@@ -79,10 +90,9 @@ def upload_image():
         app.logger.exception("ML client request failed")
         return jsonify(error="Unable to process image."), 502
 
-    uploaded_image.seek(0)
-    uploaded_image.save(imagename)
+    save_room_photo(room_id, session.get("user_id"), image_data, imagename, image_ext)
 
-    return jsonify(data)
+    return jsonify({**data, "room_id": room_id})
 
 
 if __name__ == "__main__":
