@@ -1,6 +1,7 @@
 """Serve the web app and forward uploaded images to the ML client."""
 
 # import base64
+import logging
 import os
 
 # import requests
@@ -16,13 +17,16 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from auth import auth_bp
+from gallery import gallery_bp
 
 # from db import get_db
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-secret-change-in-prod")
 app.config["UPLOAD_EXTENSIONS"] = [".jpg", ".png", ".svg", ".webp"]
+app.logger.setLevel(logging.INFO)
 app.register_blueprint(auth_bp)
+app.register_blueprint(gallery_bp)
 
 ML_CLIENT_URL = os.getenv("ML_CLIENT_URL", "http://localhost:6700")
 
