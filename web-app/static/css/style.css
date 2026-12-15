@@ -13,3 +13,22 @@ body {
 h1, h2 {
     font-family: "Archivo Black", system-ui, sans-serif;
 }
+
+.button-link:hover,
+.button:hover {
+    background: var(--acent-dark);
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.button-link:hover,
+.button:hover {
+    background: var(--acent-dark);
+}
+
