@@ -2,6 +2,8 @@
 
 from datetime import datetime, timezone
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from flask import (
     Blueprint,
     flash,
@@ -10,6 +12,7 @@ from flask import (
     request,
     session,
     url_for,
+    abort,
 )
 
 from db import get_db
@@ -19,38 +22,50 @@ gallery_bp = Blueprint("gallery", __name__)
 MAX_DELETE = 200
 
 
-def get_user_items(user_id):
-    """Return the items from all of the user's predictions, newest first.
+def room_summary(prediction):
+    """What the room list needs about one upload."""
+    items = [i for i in prediction.get("items", []) if not i.get("deleted")]
+    return {
+        "id": str(prediction["_id"]),
+        "room_id": prediction.get("room_id"),  # for the photo; None on old uploads
+        "created_at": prediction.get("created_at"),
+        "items": items,
+    }
 
-    Each upload is saved as one document in `predictions` with its detected
-    items in an `items` array; this flattens them into one list. Items keep
-    the upload's `created_at` and `room_id`, and deleted items are skipped.
-    """
+
+def get_user_rooms(user_id):
+    """The user's rooms that still have stickers, newest first."""
     predictions = get_db().predictions.find({"user_id": user_id}).sort("created_at", -1)
-    items = []
-    for prediction in predictions:
-        for item in prediction.get("items", []):
-            if item.get("deleted"):
-                continue
-            items.append(
-                {
-                    **item,
-                    "prediction_id": str(prediction["_id"]),
-                    "room_id": prediction.get("room_id"),
-                    "created_at": prediction.get("created_at"),
-                }
-            )
-    return items
+    return [r for r in map(room_summary, predictions) if r["items"]]
+
+
+def get_user_room(user_id, prediction_id):
+    """One of the user's rooms, or None if it isn't theirs or doesn't exist."""
+    try:
+        oid = ObjectId(prediction_id)
+    except (InvalidId, TypeError):
+        return None
+    prediction = get_db().predictions.find_one({"_id": oid, "user_id": user_id})
+    return room_summary(prediction) if prediction else None
 
 
 @gallery_bp.route("/gallery")
 def gallery():
-    """Render the logged-in user's gallery."""
+    """List the logged-in user's rooms."""
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
+    return render_template("gallery.html", rooms=get_user_rooms(session["user_id"]))
 
-    items = get_user_items(session["user_id"])
-    return render_template("gallery.html", items=items)
+
+@gallery_bp.route("/gallery/rooms/<room_key>")
+def room(room_key):
+    """Show one of the user's rooms and its stickers."""
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+    found = get_user_room(session["user_id"], room_key)
+    if found is None:
+        abort(404)
+    return render_template("room.html", room=found)
 
 
 def delete_user_items(user_id, item_ids):
@@ -76,15 +91,22 @@ def delete_user_items(user_id, item_ids):
 
 @gallery_bp.post("/gallery/delete")
 def delete_items():
-    """Delete the stickers the user selected in the gallery."""
+    """Delete the stickers the user selected, then go back to their room."""
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
+
+    # Only send the user back to a room that is theirs; otherwise the room list.
+    room_key = request.form.get("room_key")
+    if room_key and get_user_room(session["user_id"], room_key):
+        back = url_for("gallery.room", room_key=room_key)
+    else:
+        back = url_for("gallery.gallery")
 
     item_ids = [i for i in request.form.getlist("item_ids") if i][:MAX_DELETE]
     if not item_ids:
         flash("Select at least one sticker to delete.")
-        return redirect(url_for("gallery.gallery"))
+        return redirect(back)
 
     deleted = delete_user_items(session["user_id"], item_ids)
     flash(f"Deleted {deleted} sticker{'s' if deleted != 1 else ''}.")
-    return redirect(url_for("gallery.gallery"))
+    return redirect(back)

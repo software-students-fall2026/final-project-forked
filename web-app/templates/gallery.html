@@ -1,72 +1,41 @@
-{% extends "base.html" %} {% block title %}My Gallery{% endblock %} {% block
-extra_css %}
-<link
-  rel="stylesheet"
-  href="{{ url_for('static', filename='css/gallery.css') }}"
-/>
-{% endblock %} {% block content %}
+{% extends "base.html" %}
+
+{% block title %}My Gallery{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}" />
+{% endblock %}
+
+{% block content %}
 <h2>My Gallery</h2>
 
-{% if items %}
-<form id="gallery-form" method="POST" action="{{ url_for('gallery.delete_items') }}">
-  <div class="gallery-toolbar">
-    <span id="selected-count">Click stickers to select them.</span>
-    <button type="button" id="clear-selection" hidden>Clear</button>
-    <button type="submit" id="delete-selected" disabled>Delete selected</button>
-  </div>
+{% if rooms %}
+<ul class="room-list">
+  {% for room in rooms %}
+  {% set count = room["items"] | length %}
+  <li>
+    <a class="room-card" href="{{ url_for('gallery.room', room_key=room.id) }}">
+      {% if room.room_id %}
+      <img class="room-card-photo"
+           src="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
+           alt="Room photo" loading="lazy" />
+      {% else %}
+      <div class="room-card-photo room-card-nophoto">No photo saved</div>
+      {% endif %}
 
-  <ul class="gallery">
-    {% for item in items %}
-    <li>
-      <label class="gallery-item">
-        <input type="checkbox" class="sticker-select" name="item_ids" value="{{ item.id }}" />
-        <div class="sticker">
-          {% if item.image %}
-          <img src="data:image/png;base64,{{ item.image }}" alt="{{ item.label }}" loading="lazy" />
-          {% else %}
-          <span class="sticker-missing">No image</span>
-          {% endif %}
-        </div>
-        <strong>{{ item.label }}</strong>
-        <span class="sticker-category">{{ item.category }}</span>
-      </label>
-    </li>
-    {% endfor %}
-  </ul>
-</form>
+      <div class="room-card-previews">
+        {% for item in room["items"][:4] if item.image %}
+        <img src="data:image/png;base64,{{ item.image }}" alt="{{ item.label }}" loading="lazy" />
+        {% endfor %}
+      </div>
 
-<script>
-  (function () {
-    const form = document.getElementById("gallery-form");
-    const boxes = form.querySelectorAll(".sticker-select");
-    const count = document.getElementById("selected-count");
-    const del = document.getElementById("delete-selected");
-    const clear = document.getElementById("clear-selection");
-
-    function update() {
-      const n = form.querySelectorAll(".sticker-select:checked").length;
-      count.textContent = n ? `${n} selected` : "Click stickers to select them.";
-      del.disabled = n === 0;
-      clear.hidden = n === 0;
-    }
-
-    boxes.forEach((box) => box.addEventListener("change", update));
-    clear.addEventListener("click", () => {
-      boxes.forEach((box) => (box.checked = false));
-      update();
-    });
-    form.addEventListener("submit", (event) => {
-      const n = form.querySelectorAll(".sticker-select:checked").length;
-      if (!confirm(`Delete ${n} sticker${n === 1 ? "" : "s"}? This can't be undone from the gallery.`)) {
-        event.preventDefault();
-      }
-    });
-    update();
-  })();
-</script>
+      <strong>{{ room.created_at.strftime('%b %d, %Y') if room.created_at else 'Earlier upload' }}</strong>
+      <span class="room-card-count">{{ count }} sticker{{ '' if count == 1 else 's' }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
 {% else %}
-<p>
-  No items yet. <a href="{{ url_for('index') }}">Upload a room photo</a> to get
-  started.
-</p>
-{% endif %} {% endblock %}
+<p>No rooms yet. <a href="{{ url_for('index') }}">Upload a room photo</a> to get started.</p>
+{% endif %}
+{% endblock %}
