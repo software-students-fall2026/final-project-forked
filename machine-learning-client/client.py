@@ -7,7 +7,13 @@ from flask import Flask, jsonify, request
 
 from categories import categorize, is_furniture
 from db import get_db
-from vision import decode_image, detect_with_tiles, get_detector, crop_item, to_png_base64
+from vision import (
+    decode_image,
+    detect_with_tiles,
+    get_detector,
+    crop_item,
+    to_png_base64,
+)
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", os.urandom(24))

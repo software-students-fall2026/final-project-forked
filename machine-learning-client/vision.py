@@ -9,12 +9,14 @@ import cv2
 import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
+from mediapipe.tasks.python.components.containers.keypoint import NormalizedKeypoint
 
 MODEL_DIR = Path(__file__).parent / "models"
 SCORE_THRESHOLD = 0.35
 MAX_RESULTS = 25
 
 _DETECTOR = None
+_SEGMENTER = None
 
 
 def load_detector():
@@ -36,6 +38,39 @@ def get_detector():
     if _DETECTOR is None:
         _DETECTOR = load_detector()
     return _DETECTOR
+
+
+ROI = vision.InteractiveSegmenterRegionOfInterest
+
+
+def load_segmenter():
+    """Load the MediaPipe interactive segmenter from models/."""
+    return vision.InteractiveSegmenter.create_from_options(
+        vision.InteractiveSegmenterOptions(
+            base_options=BaseOptions(
+                model_asset_path=str(MODEL_DIR / "magic_touch.tflite")
+            ),
+            output_category_mask=True,
+        )
+    )
+
+
+def make_sticker(segmenter, crop):
+    """Return a BGRA crop where everything except the item is transparent."""
+    roi = ROI(format=ROI.Format.KEYPOINT, keypoint=NormalizedKeypoint(0.5, 0.5))
+    mask = segmenter.segment(to_mp_image(crop), roi).category_mask.numpy_view()
+    alpha = np.where(mask > 0, 255, 0).astype(
+        np.uint8
+    )  # check which value is foreground
+    return np.dstack([crop, alpha])
+
+
+def get_segmenter():
+    """Load the segmenter on first use and reuse it afterwards."""
+    global _SEGMENTER  # pylint: disable=global-statement
+    if _SEGMENTER is None:
+        _SEGMENTER = load_segmenter()
+    return _SEGMENTER
 
 
 def decode_image(encoded):
@@ -149,6 +184,7 @@ def remove_duplicates(detections, iou_threshold=0.3):
 
     return filtered
 
+
 def crop_item(bgr, bbox, pad=0.05):
     """Cut an item out of the photo using its bounding box, with a little padding."""
     h, w = bgr.shape[:2]
@@ -158,6 +194,8 @@ def crop_item(bgr, bbox, pad=0.05):
     x2, y2 = min(w, x2 + px), min(h, y2 + py)
     return bgr[y1:y2, x1:x2]
 
+
 def to_png_base64(image):
+    """Encode an image as a base64 PNG string, or None if encoding fails."""
     ok, buf = cv2.imencode(".png", image)
     return base64.b64encode(buf).decode("ascii") if ok else None
