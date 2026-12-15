@@ -148,3 +148,16 @@ def remove_duplicates(detections, iou_threshold=0.3):
             filtered.append(objects[index])
 
     return filtered
+
+def crop_item(bgr, bbox, pad=0.05):
+    """Cut an item out of the photo using its bounding box, with a little padding."""
+    h, w = bgr.shape[:2]
+    x1, y1, x2, y2 = bbox
+    px, py = int((x2 - x1) * pad), int((y2 - y1) * pad)
+    x1, y1 = max(0, x1 - px), max(0, y1 - py)
+    x2, y2 = min(w, x2 + px), min(h, y2 + py)
+    return bgr[y1:y2, x1:x2]
+
+def to_png_base64(image):
+    ok, buf = cv2.imencode(".png", image)
+    return base64.b64encode(buf).decode("ascii") if ok else None
