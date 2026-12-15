@@ -2,6 +2,7 @@
 
 import os
 from datetime import datetime, timezone
+from bson import ObjectId
 
 from flask import Flask, jsonify, request
 
@@ -36,6 +37,7 @@ def predict():
     """Detect the items in each room photo, categorize them, and save them."""
     body = request.get_json(silent=True) or {}
     images = body.get("image")
+
     if not isinstance(images, list) or not images:
         return jsonify(error="send a non-empty list of base64 images"), 400
     try:
@@ -46,32 +48,41 @@ def predict():
     db = get_db()
     detector = get_detector()
     results = []
+
     for bgr in decoded:
         height, width = bgr.shape[:2]
         items = []
+
         for obj in detect_with_tiles(detector, bgr):
             if not is_furniture(obj["label"]):
                 continue
-            item = {**obj, "category": categorize(obj["label"])}
-            item["image"] = to_png_base64(crop_item(bgr, obj["bbox"]))
-            result = db.items.insert_one(
-                {
-                    **item,
-                    "detected": {
-                        "label": obj["label"],
-                        "bbox": obj["bbox"],
-                        "confidence": obj["confidence"],
-                    },
-                    "image_size": [width, height],
-                    "source": "model",
-                    "user_id": body.get("user_id"),
-                    "room_id": body.get("room_id"),
-                    "created_at": datetime.now(timezone.utc),
-                }
-            )
-            item["id"] = str(result.inserted_id)
+
+            item = {
+                **obj,
+                "id": str(ObjectId()), 
+                "category": categorize(obj["label"]),
+                "image": to_png_base64(crop_item(bgr, obj["bbox"])),
+                "source": "model",
+                "detected": {
+                    "label": obj["label"],
+                    "bbox": obj["bbox"],
+                    "confidence": obj["confidence"],
+                },
+            }
             items.append(item)
+
+        db.predictions.insert_one(
+            {
+                "user_id": body.get("user_id"),
+                "room_id": body.get("room_id"),
+                "image_size": [width, height],
+                "created_at": datetime.now(timezone.utc),
+                "items": items,
+            }
+        )
+
         results.append(items)
+
     return jsonify(results=results)
 
 

@@ -153,7 +153,7 @@ def detect_with_tiles(detector, image):
     return remove_duplicates(detections)
 
 
-def remove_duplicates(detections, iou_threshold=0.3):
+def remove_duplicates(detections, iou_threshold=0.1):
     """Remove overlapping detections of the same object class."""
     grouped = defaultdict(list)
     filtered = []
