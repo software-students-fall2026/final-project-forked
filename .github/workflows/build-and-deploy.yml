@@ -1,20 +1,19 @@
 name: build-and-deploy
-# pulled and modified from: 
+# pulled and modified from:
 # https://faun.pub/full-ci-cd-with-docker-github-actions-digitalocean-droplets-container-registry-db2938db8246
-
 
 # 1
 # Controls when the workflow will run
 on:
   # Triggers the workflow on push events but only for the master branch
   push:
-    branches: [ main ]
+    branches: [main]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
     inputs:
       version:
-        description: 'Image version'
+        description: "Image version"
         required: true
 
 # 2
@@ -40,7 +39,6 @@ jobs:
             docker compose build ml-client web-app
             docker compose push ml-client web-app
           done
-
 
   # deploy:
   #   runs-on: ubuntu-latest
