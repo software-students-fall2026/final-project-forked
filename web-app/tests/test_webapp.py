@@ -191,7 +191,9 @@ def test_gallery_requires_login_and_shows_items(client, mock_db):
     with client.session_transaction() as sess:
         uid = sess["user_id"]
 
-    mock_db.items.insert_one({"user_id": uid, "label": "desk lamp", "created_at": 1})
+    mock_db.predictions.insert_one(
+        {"user_id": uid, "created_at": 1, "items": [{"id": "i1", "label": "desk lamp"}]}
+    )
     authed = client.get("/gallery")
     assert authed.status_code == 200
 
