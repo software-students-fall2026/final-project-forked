@@ -118,15 +118,18 @@ def test_room_page_shows_only_that_rooms_stickers(client, mock_db):
     assert logged_out.status_code == 302 and "/login" in logged_out.headers["Location"]
 
 
-def test_decorate_page_for_own_and_public_rooms_with_photos(client, mock_db):
-    """The decorate editor opens for any user's room that has a stored photo."""
+def test_decorate_page_only_for_own_rooms_with_photos(client, mock_db):
+    """Users can only decorate their own rooms that have a stored photo."""
     other_oid = mock_db.users.insert_one({"username": "alice"}).inserted_id
     other_uid = str(other_oid)
 
     client.post("/register", data={"username": "decorator", "password": "pw"})
+
     with client.session_transaction() as sess:
         uid = sess["user_id"]
+
     dec1, dec2, _, _ = upload_rooms(mock_db, uid)
+
     other_with_photo = str(
         mock_db.predictions.insert_one(
             {
@@ -137,8 +140,10 @@ def test_decorate_page_for_own_and_public_rooms_with_photos(client, mock_db):
         ).inserted_id
     )
 
+    # The user can decorate their own room.
     page = client.get(f"/gallery/rooms/{dec1}/decorate")
     assert page.status_code == 200
+
     html = page.get_data(as_text=True)
     assert f'data-photo="/rooms/{ROOM_A}/photo"' in html
     assert f'data-room-key="{dec1}"' in html
@@ -146,28 +151,38 @@ def test_decorate_page_for_own_and_public_rooms_with_photos(client, mock_db):
     assert "js/decorate.js" in html and "css/decorate.css" in html
     assert f'href="/gallery/rooms/{dec1}"' in html
 
-    # the room page links to the editor only when there is a photo to decorate
+    # The user's own room page displays the decorate link.
     assert f"/gallery/rooms/{dec1}/decorate" in client.get(
         f"/gallery/rooms/{dec1}"
     ).get_data(as_text=True)
 
-    # another user's room with a photo also opens in the decorator and links back to public_room
+    # The user cannot decorate another user's room.
     pub_decorate = client.get(f"/gallery/rooms/{other_with_photo}/decorate")
-    assert pub_decorate.status_code == 200
-    pub_html = pub_decorate.get_data(as_text=True)
-    assert f'href="/gallery/public/{other_with_photo}"' in pub_html
-    assert "@alice" in pub_html or "alice" in pub_html
+    assert pub_decorate.status_code == 404
 
-    # public_room page also exposes the "Decorate this room" link
-    assert f"/gallery/rooms/{other_with_photo}/decorate" in client.get(
-        f"/gallery/public/{other_with_photo}"
-    ).get_data(as_text=True)
+    # Another user's public room remains viewable without the decorate link.
+    public_page = client.get(f"/gallery/public/{other_with_photo}")
+    assert public_page.status_code == 200
+    assert f"/gallery/rooms/{other_with_photo}/decorate" not in public_page.get_data(
+        as_text=True
+    )
 
-    assert client.get(f"/gallery/rooms/{dec2}/decorate").status_code == 404  # no photo
+    # The user's own public room displays the decorate link.
+    own_public_page = client.get(f"/gallery/public/{dec1}")
+    assert own_public_page.status_code == 200
+    assert f"/gallery/rooms/{dec1}/decorate" in own_public_page.get_data(
+        as_text=True
+    )
+
+    # Rooms without photos and invalid room IDs return 404.
+    assert client.get(f"/gallery/rooms/{dec2}/decorate").status_code == 404
     assert client.get("/gallery/rooms/not-an-id/decorate").status_code == 404
+
+    # Logged-out users are redirected to login.
     client.post("/logout")
     logged_out = client.get(f"/gallery/rooms/{dec1}/decorate")
-    assert logged_out.status_code == 302 and "/login" in logged_out.headers["Location"]
+    assert logged_out.status_code == 302
+    assert "/login" in logged_out.headers["Location"]
 
 
 def test_gallery_delete_selected_items(client, mock_db):
