@@ -25,6 +25,7 @@ def test_register_success_with_and_without_email(client, mock_db):
     assert bob_doc is not None
     assert "email" not in bob_doc
 
+
 def test_register_validation_errors(client):
     """Missing fields, invalid emails, and duplicates flash error messages."""
     res_missing = client.post(
@@ -58,3 +59,82 @@ def test_register_validation_errors(client):
         follow_redirects=True,
     )
     assert b"Email already registered." in res_dup_email.data
+
+
+def test_login_and_logout(client):
+    """Valid credentials log the user in; invalid credentials fail; logout clears session."""
+    client.post("/register", data={"username": "sam", "password": "secret"})
+    client.post("/logout")
+
+    bad_login = client.post(
+        "/login",
+        data={"username": "sam", "password": "wrong"},
+        follow_redirects=True,
+    )
+    assert b"Invalid username or password." in bad_login.data
+
+    good_login = client.post(
+        "/login",
+        data={"username": "sam", "password": "secret"},
+        follow_redirects=True,
+    )
+    assert good_login.status_code == 200
+    with client.session_transaction() as sess:
+        assert sess["username"] == "sam"
+
+    client.post("/logout")
+    with client.session_transaction() as sess:
+        assert "username" not in sess
+
+
+def test_password_reset_end_to_end(client, caplog):
+    """Requesting a reset logs a working token link that updates the password."""
+    client.post(
+        "/register",
+        data={"username": "resetuser", "email": "reset@example.com", "password": "old"},
+    )
+    client.post("/logout")
+
+    with caplog.at_level("INFO"):
+        res_forgot = client.post(
+            "/forgot-password",
+            data={"email": "reset@example.com"},
+            follow_redirects=True,
+        )
+    assert b"If an account with that email exists" in res_forgot.data
+
+    reset_urls = [
+        rec.getMessage().split(": ", 1)[1]
+        for rec in caplog.records
+        if "Password reset link for reset@example.com:" in rec.getMessage()
+    ]
+    assert len(reset_urls) == 1
+    reset_path = reset_urls[0].split("http://localhost", 1)[1]
+
+    res_get = client.get(reset_path)
+    assert res_get.status_code == 200
+
+    res_post = client.post(
+        reset_path, data={"password": "newpassword"}, follow_redirects=True
+    )
+    assert b"Your password has been updated." in res_post.data
+
+    # Old password fails, new password succeeds
+    fail_login = client.post(
+        "/login",
+        data={"username": "resetuser", "password": "old"},
+        follow_redirects=True,
+    )
+    assert b"Invalid username or password." in fail_login.data
+
+    ok_login = client.post(
+        "/login",
+        data={"username": "resetuser", "password": "newpassword"},
+    )
+    assert ok_login.status_code == 302
+
+
+def test_invalid_reset_token_rejected(client):
+    """Tampered or invalid reset tokens redirect back to /forgot-password."""
+    res = client.get("/reset-password/not-a-valid-token", follow_redirects=True)
+    assert b"That reset link is invalid or has expired." in res.data
