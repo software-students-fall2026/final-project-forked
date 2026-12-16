@@ -26,7 +26,6 @@
   height: 140px;
   margin-bottom: 0.5rem;
   border-radius: 6px;
-  /* light checkerboard so the sticker's transparent edges show */
   background-color: #fafafa;
   background-image:
     linear-gradient(45deg, #eee 25%, transparent 25%),
@@ -41,7 +40,6 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  /* white outline + shadow for a sticker look */
   filter: drop-shadow(0 0 2px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
 }
 
@@ -51,7 +49,6 @@
   font-size: 0.9rem;
 }
 
-/* selecting stickers to delete */
 .gallery-toolbar {
   display: flex;
   align-items: center;
@@ -89,7 +86,6 @@
   background: #fff5f5;
 }
 
-/* room list (gallery.html) */
 .room-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -151,7 +147,6 @@
   font-size: 0.9rem;
 }
 
-/* plain room photo (public_room.html) */
 .room-photo {
   display: block;
   max-width: 100%;
@@ -161,10 +156,6 @@
   border-radius: 8px;
 }
 
-/*
- * one room (room.html) and the decorator (decorate.html):
- * fills the box, photo on the left, stickers in one column on the right
- */
 .room-page {
   height: 100%;
   display: flex;
@@ -194,7 +185,6 @@
   gap: 1rem;
 }
 
-/* The space the 16:9 frame has to fit in, both wide and tall */
 .room-photo-area {
   container-type: size;
   display: flex;
@@ -202,7 +192,6 @@
   justify-content: center;
 }
 
-/* As big as fits while staying 16:9; the photo shows whole inside it */
 .room-photo-area .room-photo {
   box-sizing: border-box;
   width: min(100cqw, 100cqh * 16 / 9);
@@ -214,7 +203,6 @@
   background: var(--screen);
 }
 
-/* Right panel: decorate link and toolbar on top, stickers scroll under them */
 .room-stickers {
   box-sizing: border-box;
   min-height: 0;
@@ -236,7 +224,6 @@
   flex-direction: column;
 }
 
-/* One sticker per row */
 .room-stickers .gallery {
   flex: 1;
   min-height: 0;

@@ -1,4 +1,3 @@
-/* 16:9 frame the canvas sits in (same size rules as the room photo) */
 .decorate-frame {
   box-sizing: border-box;
   width: min(100cqw, 100cqh * 16 / 9);
@@ -12,16 +11,10 @@
   background: var(--screen);
 }
 
-/*
- * The canvas is drawn at the room photo's full resolution (decorate.js sets
- * canvas.width/height to the photo's natural size). These rules only limit
- * how big it is displayed, keeping its aspect ratio, so no detail is lost.
- */
 #decorate-canvas {
   display: block;
   max-width: 100%;
   max-height: 100%;
-  /* lets dragging on touch screens move stickers instead of scrolling the page */
   touch-action: none;
 }
 
@@ -32,7 +25,6 @@
   margin-bottom: 0.75rem;
 }
 
-/* shows when Swap mode is on (decorate.js toggles .active) */
 .decorate-toolbar .active {
   outline: 3px solid var(--lime);
 }
@@ -42,7 +34,6 @@
   font: inherit;
 }
 
-/* Tray: one sticker per row, scrolling, same size as the room page */
 #tray-stickers {
   flex: 1;
   min-height: 0;

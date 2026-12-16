@@ -7,7 +7,6 @@
   --screen: #0d1117;
 }
 
-/* The whole page is one screen-sized box; nothing scrolls outside it */
 body {
   box-sizing: border-box;
   height: 100vh;
@@ -18,10 +17,18 @@ body {
   overflow: hidden;
   background: var(--page);
   color: var(--ink);
+  font-family: "Quicksand", system-ui, sans-serif;
 }
 
 h1, h2 {
     font-family: "Archivo Black", system-ui, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 .button-link:hover,
