@@ -26,6 +26,13 @@
 {% endif %}
 
 {% if room.room_id %}
+  {% if room.owner_id == session.get("user_id") %}
+    <p>
+      <a href="{{ url_for('gallery.decorate', room_key=room.id) }}">
+        Decorate this room
+      </a>
+    </p>
+  {% endif %}
   <img
     class="room-photo"
     src="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
