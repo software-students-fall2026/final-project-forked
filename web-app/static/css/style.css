@@ -54,3 +54,35 @@ h1, h2 {
     color: var(--acent);
     text-decoration: underline;
 }
+
+body {
+  margin: 0;
+  background: #efe6c4;
+  color: #2b2b2e;
+}
+
+main {
+  padding: 1rem 2rem;
+}
+
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background: #5a3416;
+  color: #efe6c4;
+}
+
+.site-header h1 {
+  margin: 0;
+}
+
+.site-header a {
+  color: #efe6c4;
+}
+
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}

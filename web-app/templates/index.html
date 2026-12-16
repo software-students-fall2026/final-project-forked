@@ -6,8 +6,6 @@
 />
 {% endblock %} {% block content %}
 
-<p>Hello, World!</p>
-
 {% if username %}
 <h3>Image upload</h3>
 <form
@@ -28,23 +26,28 @@
 
 <p id="message" role="status"></p>
 
-<div class="image-container">
-  <canvas id="detection-canvas" hidden></canvas>
+<div class="workspace">
+  <div class="canvas-column">
+    <div class="image-container">
+      <canvas id="detection-canvas" hidden></canvas>
+    </div>
+
+    <div id="editor" hidden>
+      <button type="button" id="add-button" disabled>Add object</button>
+      <span id="selection-controls" hidden>
+        <input id="label-input" maxlength="40" placeholder="Label" />
+        <select id="category-select"></select>
+        <button type="button" id="delete-button" disabled>Delete selected</button>
+      </span>
+      <button type="button" id="save-button" disabled>Save changes</button>
+    </div>
+  </div>
+
+  <div class="objects-panel">
+    <h3>Detected Objects</h3>
+    <ul id="detection-list"></ul>
+  </div>
 </div>
-
-<div id="editor" hidden>
-  <button type="button" id="add-button" disabled>Add object</button>
-  <span id="selection-controls" hidden>
-    <input id="label-input" maxlength="40" placeholder="Label" />
-    <select id="category-select"></select>
-    <button type="button" id="delete-button" disabled>Delete selected</button>
-  </span>
-  <button type="button" id="save-button" disabled>Save changes</button>
-</div>
-
-<h3>Detected Objects</h3>
-
-<ul id="detection-list"></ul>
 
 <script src="{{ url_for('static', filename='js/index.js') }}" defer></script>
 {% else %}
