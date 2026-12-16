@@ -10,4 +10,4 @@ COPY Pipfile Pipfile.lock ./
 RUN pipenv install --system --deploy && rm -rf /root/.cache
 COPY . .
 EXPOSE 6700
-CMD ["python", "client.py"]
+CMD ["gunicorn", "client:app", "--bind=0.0.0.0:6700", "--workers=1", "--timeout=120", "--access-logfile=-"]
