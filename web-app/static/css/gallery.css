@@ -151,13 +151,7 @@
   font-size: 0.9rem;
 }
 
-/* one room (room.html) */
-.room-page-header {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
-}
-
+/* plain room photo (public_room.html) */
 .room-photo {
   display: block;
   max-width: 100%;
@@ -167,6 +161,91 @@
   border-radius: 8px;
 }
 
+/*
+ * one room (room.html) and the decorator (decorate.html):
+ * fills the box, photo on the left, stickers in one column on the right
+ */
+.room-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.room-page > p {
+  margin: 0 0 0.5rem;
+}
+
+.room-page-header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.room-page-header h2 {
+  margin: 0 0 0.75rem;
+}
+
+.room-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* The space the 16:9 frame has to fit in, both wide and tall */
+.room-photo-area {
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* As big as fits while staying 16:9; the photo shows whole inside it */
+.room-photo-area .room-photo {
+  box-sizing: border-box;
+  width: min(100cqw, 100cqh * 16 / 9);
+  max-height: none;
+  margin: 0;
+  aspect-ratio: 16 / 9;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+  background: var(--screen);
+}
+
+/* Right panel: decorate link and toolbar on top, stickers scroll under them */
+.room-stickers {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+}
+
 .decorate-link {
-  margin-left: auto
+  margin: 0 0 0.75rem;
+}
+
+#gallery-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* One sticker per row */
+.room-stickers .gallery {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+  grid-template-columns: 1fr;
+  align-content: start;
+}
+
+.room-stickers .sticker {
+  height: 100px;
 }

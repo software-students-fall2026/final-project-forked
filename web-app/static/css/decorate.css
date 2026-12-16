@@ -1,3 +1,17 @@
+/* 16:9 frame the canvas sits in (same size rules as the room photo) */
+.decorate-frame {
+  box-sizing: border-box;
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+  background: var(--screen);
+}
+
 /*
  * The canvas is drawn at the room photo's full resolution (decorate.js sets
  * canvas.width/height to the photo's natural size). These rules only limit
@@ -6,20 +20,53 @@
 #decorate-canvas {
   display: block;
   max-width: 100%;
-  max-height: 75vh;
-  width: auto;
-  height: auto;
-  margin: 0 auto;
+  max-height: 100%;
   /* lets dragging on touch screens move stickers instead of scrolling the page */
   touch-action: none;
 }
 
 .decorate-toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 
-#download-btn {
-  margin-left: auto;   
+/* shows when Swap mode is on (decorate.js toggles .active) */
+.decorate-toolbar .active {
+  outline: 3px solid var(--lime);
+}
+
+#tray-room {
+  margin-bottom: 0.75rem;
+  font: inherit;
+}
+
+/* Tray: one sticker per row, scrolling, same size as the room page */
+#tray-stickers {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tray-sticker-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tray-sticker-btn img {
+  max-width: 100%;
+  height: 100px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
 }
