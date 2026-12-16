@@ -108,5 +108,35 @@ def predict():
     return jsonify(results=results)
 
 
+def clean_bbox(bbox):
+    """Check a box sent to /sticker: four numbers. Returns them as ints."""
+    if (
+        not isinstance(bbox, list)
+        or len(bbox) != 4
+        or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) for v in bbox
+        )
+    ):
+        raise ValueError("bbox must be four numbers")
+    return [int(round(v)) for v in bbox]
+
+
+@app.post("/sticker")
+def new_sticker():
+    """Cut a sticker from a room photo for one box the user drew or moved."""
+    body = request.get_json(silent=True) or {}
+    encoded = body.get("image")
+    try:
+        if not isinstance(encoded, str) or not encoded:
+            raise ValueError("send the room photo as base64")
+        bgr = decode_image(encoded)
+        bbox = clean_bbox(body.get("bbox"))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+
+    image = sticker_png(get_segmenter(), crop_item(bgr, bbox), crop_edges(bgr, bbox))
+    return jsonify(image=image)
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.getenv("ML_CLIENT_PORT", "6700")))
