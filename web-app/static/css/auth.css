@@ -1,0 +1,103 @@
+@import url("https://fonts.googleapis.com/css2?family=Archivo+Black&family=Quicksand:wght@500;700&display=swap");
+
+:root {
+  --page: #e9e8e1;
+  --panel: #f5f4ee;
+  --blue: #2338d6;
+  --ink: #141a3a;
+  --lime: #d8ff3c;
+}
+
+body {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 5rem 1rem 2rem;
+  display: grid;
+  place-items: center;
+  background: var(--page);
+  color: var(--ink);
+  font: 500 1rem/1.5 "Quicksand", system-ui, sans-serif;
+}
+
+main {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  padding: 1.5rem;
+  border: 3px solid var(--blue);
+  border-radius: 0 12px 12px 12px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  position: absolute;
+  bottom: 100%;
+  left: -3px;
+  margin: 0;
+  padding: 0.6rem 1.2rem;
+  border-radius: 12px 12px 0 0;
+  background: var(--blue);
+  color: var(--panel);
+  font: 400 clamp(1rem, 5vw, 1.6rem)/1.2 "Archivo Black", sans-serif;
+  text-transform: uppercase;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+input, button {
+  padding: 0.65rem;
+  border: 1px solid #999;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+}
+
+label, button { 
+  font-weight: 700; 
+}
+
+input { 
+  margin-bottom: 0.6rem; 
+}
+
+button { 
+  background: var(--blue); 
+  color: white; 
+  cursor: pointer; 
+}
+
+button:hover { 
+  background: var(--lime); 
+  color: var(--ink); 
+}
+
+p { 
+  margin: 0.8rem 0 0; 
+  text-align: center; 
+}
+
+a { 
+  color: var(--blue); 
+  font-weight: 700; 
+}
+
+a:hover { 
+  background: var(--lime); 
+}
+
+:focus-visible { 
+  outline: 3px solid var(--blue); 
+  outline-offset: 2px; 
+}
+
+.flash-messages { 
+  margin: 0 0 1rem; 
+  padding-left: 1rem; 
+  color: #c62828; 
+}
