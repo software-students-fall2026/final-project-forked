@@ -2,6 +2,10 @@
 
 {% block title %}Users{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}" />
+{% endblock %}
+
 {% block content %}
 <h2>All Users</h2>
 
