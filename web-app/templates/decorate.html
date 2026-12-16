@@ -3,30 +3,39 @@
 {% block title %}Decorate{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/decorate.css') }}" />
 {% endblock %}
 
 {% block content %}
-<p><a class="back-link" href="{{ url_for('gallery.room', room_key=room.id) }}">&larr; Back to room</a></p>
+<div class="room-page">
+  <p><a class="back-link" href="{{ url_for('gallery.room', room_key=room.id) }}">&larr; Back to room</a></p>
 
-<div id="decorator"
-     data-photo="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
-     data-room-key="{{ room.id }}">
-  <div class="decorate-toolbar">
-    <button id="add-mode-btn" class="button secondary active" type="button">Add Sticker</button>
-    <button id="swap-btn" class="button secondary" type="button" disabled>Swap</button>
-    <button id="flip-btn" class="button secondary" type="button" disabled>Flip</button>
-    <button id="delete-btn" class="button secondary" type="button" disabled>Delete</button>
-    <button id="download-btn" class="button" type="button">Download PNG</button>
+  <div id="decorator"
+       class="room-layout"
+       data-photo="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
+       data-room-key="{{ room.id }}">
+    <div class="room-photo-area">
+      <div class="decorate-frame">
+        <canvas id="decorate-canvas"></canvas>
+      </div>
+    </div>
+
+    <aside class="room-stickers tray">
+      <div class="decorate-toolbar">
+        <button id="add-mode-btn" class="button secondary active" type="button">Add Sticker</button>
+        <button id="swap-btn" class="button secondary" type="button" disabled>Swap</button>
+        <button id="flip-btn" class="button secondary" type="button" disabled>Flip</button>
+        <button id="delete-btn" class="button secondary" type="button" disabled>Delete</button>
+        <button id="download-btn" class="button" type="button">Download PNG</button>
+      </div>
+      <p id="tray-mode-hint" class="tray-hint">
+        <strong>Add Mode:</strong> Click a sticker below to add it to your room.
+      </p>
+      <select id="tray-room" aria-label="Choose room stickers"></select>
+      <div id="tray-stickers"></div>
+    </aside>
   </div>
-  <canvas id="decorate-canvas"></canvas>
-  <aside class="tray">
-    <p id="tray-mode-hint" class="tray-hint">
-      <strong>Add Mode:</strong> Click a sticker below to add it to your room.
-    </p>
-    <select id="tray-room" aria-label="Choose room stickers"></select>
-    <div id="tray-stickers"></div>
-  </aside>
 </div>
 <script src="{{ url_for('static', filename='js/decorate.js') }}" defer></script>
 {% endblock %}
