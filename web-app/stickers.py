@@ -3,12 +3,12 @@
 The editor's sticker tray loads data in small pieces instead of embedding
 every sticker in the page:
 
+    GET /api/stickers               all users' stickers sorted by object type
     GET /api/rooms                  all users' rooms (no images), for the room picker
     GET /api/rooms/<key>/stickers   one room's stickers, with an image URL each
     GET /stickers/<id>.png          one sticker's PNG, cached by the browser
 
-so a room's stickers are only fetched when that room is picked, and each
-sticker image only when it is shown.
+so sticker images are only fetched when shown.
 """
 
 import base64
@@ -49,6 +49,42 @@ def find_sticker(item_id):
         {"items": match},  # return only the matching item, not the whole room
     )
     return prediction["items"][0] if prediction else None
+
+
+@stickers_bp.get("/api/stickers")
+def all_stickers():
+    """All users' visible stickers, sorted by object type (category) then label."""
+    if "user_id" not in session:
+        return jsonify(error="Please log in."), 401
+
+    db = get_db()
+    usernames = {
+        str(user["_id"]): user["username"]
+        for user in db.users.find({}, {"username": 1})
+    }
+
+    predictions = db.predictions.find({}, {"user_id": 1, "items": 1})
+    stickers = []
+    for prediction in predictions:
+        owner_id = prediction.get("user_id")
+        is_mine = owner_id == session["user_id"]
+        owner_name = "My Room" if is_mine else f"@{usernames.get(owner_id, 'user')}"
+
+        for item in prediction.get("items", []):
+            if not visible(item):
+                continue
+            data = sticker_json(item)
+            data["owner_name"] = owner_name
+            data["is_mine"] = is_mine
+            stickers.append(data)
+
+    stickers.sort(
+        key=lambda s: (
+            (s.get("category") or "Other").lower(),
+            (s.get("label") or "").lower(),
+        )
+    )
+    return jsonify(stickers=stickers)
 
 
 @stickers_bp.get("/api/rooms")
@@ -102,7 +138,7 @@ def list_rooms():
 
 @stickers_bp.get("/api/rooms/<room_key>/stickers")
 def room_stickers(room_key):
-    """Any room's stickers, each with a URL for its image."""
+    """Any room's stickers, sorted by object type (category)."""
     if "user_id" not in session:
         return jsonify(error="Please log in."), 401
 
@@ -110,6 +146,12 @@ def room_stickers(room_key):
     if room is None:
         return jsonify(error="Room not found."), 404
     stickers = [sticker_json(item) for item in room["items"] if visible(item)]
+    stickers.sort(
+        key=lambda s: (
+            (s.get("category") or "Other").lower(),
+            (s.get("label") or "").lower(),
+        )
+    )
     return jsonify(stickers=stickers)
 
 
