@@ -3,6 +3,7 @@
 import base64
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import numpy as np
@@ -95,6 +96,14 @@ def test_encoding_failure(vision, photo, monkeypatch):
         np.testing.assert_array_equal(tile, photo[y : y + 30, x : x + 60])
 
 
+def test_tile_pixels_and_offsets(vision, photo):
+    """Check the four overlapping tiles against the original photo."""
+    tiles = list(vision.generate_tiles(photo))
+    assert [(x, y) for _, x, y in tiles] == [(0, 0), (40, 0), (0, 20), (40, 20)]
+    for tile, x, y in tiles:
+        np.testing.assert_array_equal(tile, photo[y : y + 30, x : x + 60])
+
+
 def test_tiny_tile(vision):
     """Rounding down must never produce an empty tile for a single pixel."""
     pixel = np.zeros((1, 1, 3), dtype=np.uint8)
@@ -173,3 +182,96 @@ def test_border_coverage(vision):
     assert vision.border_coverage(mask) == pytest.approx(4 / 20)
     assert vision.border_coverage(mask, ("top",)) == 0
     assert vision.border_coverage(mask, ("left", "right", "top", "bottom")) == 0
+
+
+def test_mask_cleanup(vision):
+    """Fill an interior hole, retain the item and discard a tiny stray patch."""
+    mask = np.zeros((60, 60), dtype=bool)
+    mask[10:40, 10:40] = True
+    mask[20:30, 20:30] = False
+    mask[50:52, 50:52] = True
+    cleaned = vision.clean_mask(mask)
+    assert cleaned.dtype == np.bool_
+    assert cleaned[10:40, 10:40].all()
+    assert not cleaned[50:52, 50:52].any()
+    assert not cleaned[0, 0]
+
+
+def test_grid_union(vision, photo, monkeypatch):
+    """Combine valid pieces and reject oversized masks and background borders."""
+    left = np.zeros(photo.shape[:2], dtype=bool)
+    left[10:30, 10:30] = True
+    right = np.zeros_like(left)
+    right[10:30, 60:80] = True
+    border = np.zeros_like(left)
+    border[0, :] = True
+    large = np.ones_like(left)
+    large[[0, -1], :] = False
+    large[:, [0, -1]] = False
+    point = Mock(side_effect=[left, right, border] + [large] * 6)
+    monkeypatch.setattr(vision, "segment_point", point)
+    result = vision.sticker_mask(None, photo)
+    assert point.call_count == 9
+    np.testing.assert_array_equal(result, left | right)
+
+
+def test_grid_fallback(vision, photo, monkeypatch):
+    """Retry the center point if every grid mask is rejected."""
+    background = np.ones(photo.shape[:2], dtype=bool)
+    center = np.zeros_like(background)
+    center[10:30, 40:60] = True
+    point = Mock(side_effect=[background] * 9 + [center])
+    monkeypatch.setattr(vision, "segment_point", point)
+    np.testing.assert_array_equal(vision.sticker_mask(None, photo), center)
+    assert point.call_count == 10
+    assert point.call_args.args[-2:] == (0.5, 0.5)
+
+
+def test_sticker_transparency(vision, photo, monkeypatch):
+    """Preserve color channels and transparency through PNG encoding."""
+    mask = np.zeros(photo.shape[:2], dtype=bool)
+    mask[10:40, :30] = True
+    select = Mock(return_value=mask)
+    monkeypatch.setattr(vision, "sticker_mask", select)
+    sticker = vision.make_sticker(None, photo, ("left",))
+    select.assert_called_once_with(None, photo, ("left",))
+    np.testing.assert_array_equal(sticker[..., :3], photo)
+    np.testing.assert_array_equal(sticker[..., 3], mask.astype(np.uint8) * 255)
+    png = base64.b64decode(vision.to_png_base64(sticker))
+    decoded = vision.cv2.imdecode(
+        np.frombuffer(png, np.uint8), vision.cv2.IMREAD_UNCHANGED
+    )
+    np.testing.assert_array_equal(decoded, sticker)
+
+
+def test_rgb_conversion(vision, photo):
+    """Convert even a noncontiguous crop to MediaPipe RGB."""
+    crop = photo[:, ::2]
+    converted = vision.to_mp_image(crop)
+    assert converted is vision.mp.Image.return_value
+    arguments = vision.mp.Image.call_args.kwargs
+    assert arguments["image_format"] == vision.mp.ImageFormat.SRGB
+    assert arguments["data"].flags.c_contiguous
+    np.testing.assert_array_equal(arguments["data"], crop[..., ::-1])
+
+
+def test_detection_format(vision, photo):
+    """Convert width and height to endpoint coordinates and round the score."""
+    detector = Mock()
+    detector.detect.return_value.detections = [
+        SimpleNamespace(
+            bounding_box=SimpleNamespace(origin_x=12, origin_y=5, width=20, height=9),
+            categories=[SimpleNamespace(category_name="bed", score=0.8357)],
+        )
+    ]
+    assert vision.detect_objects(detector, photo) == [
+        {"label": "bed", "confidence": 0.836, "bbox": [12, 5, 32, 14]}
+    ]
+
+
+def test_no_detections(vision, photo):
+    """An empty photo result stays empty across all five passes."""
+    detector = Mock()
+    detector.detect.return_value.detections = []
+    assert vision.detect_with_tiles(detector, photo) == []
+    assert detector.detect.call_count == 5
