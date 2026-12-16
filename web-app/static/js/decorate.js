@@ -3,6 +3,9 @@ const root = document.getElementById("decorator");
 const canvas = document.getElementById("decorate-canvas");
 const ctx = canvas.getContext("2d");
 
+const roomSelect = document.getElementById("tray-room");
+const trayStickers = document.getElementById("tray-stickers");
+const swapBtn = document.getElementById("swap-btn");
 const flipBtn = document.getElementById("flip-btn");
 const deleteBtn = document.getElementById("delete-btn");
 const downloadBtn = document.getElementById("download-btn");
@@ -11,12 +14,19 @@ let photo = null;      // the room photo's Image; its size becomes canvas.width/
 let placements = [];   // every sticker on the canvas, in drawing order (last = on top)
 let selected = null;   // the placement currently selected, or null
 let drag = null;       // what the current drag is doing: move / resize / rotate
+let swapMode = false;  // when true, clicking a tray sticker replaces `selected` in-place
 
 const HANDLE_R = 8;
 const ROTATE_OFFSET = 28;
 
 function updateToolbar() {
   const hasSelection = Boolean(selected);
+  if (swapBtn) {
+    swapBtn.disabled = !hasSelection;
+    if (!hasSelection) swapMode = false;
+    swapBtn.textContent = swapMode ? "Cancel Swap" : "Swap";
+    swapBtn.classList.toggle("active", swapMode);
+  }
   if (flipBtn) flipBtn.disabled = !hasSelection;
   if (deleteBtn) deleteBtn.disabled = !hasSelection;
 }
@@ -30,7 +40,7 @@ function drawSelection(p) {
   ctx.translate(p.x, p.y);
   ctx.rotate(p.rotation);
 
-  ctx.strokeStyle = "#00bcd4";
+  ctx.strokeStyle = swapMode ? "#ff9800" : "#00bcd4";
   ctx.lineWidth = Math.max(2, 2 * scale);
   ctx.setLineDash([6 * scale, 4 * scale]);
   ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
@@ -111,9 +121,88 @@ function hitSticker(pt) {
 
 async function loadImage(src) {
   const img = new Image();
+  img.crossOrigin = "anonymous";
   img.src = src;
   await img.decode();
   return img;
+}
+
+async function addOrSwapSticker(sticker) {
+  const img = await loadImage(sticker.image);
+  const aspect = img.naturalHeight / (img.naturalWidth || 1);
+
+  if (swapMode && selected) {
+    selected.img = img;
+    selected.h = selected.w * aspect;
+    selected.label = sticker.label;
+    swapMode = false;
+  } else {
+    const w = Math.min(canvas.width * 0.25, img.naturalWidth || 150);
+    const placement = {
+      img,
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      w,
+      h: w * aspect,
+      rotation: 0,
+      flipped: false,
+      label: sticker.label,
+    };
+    placements.push(placement);
+    selected = placement;
+  }
+
+  updateToolbar();
+  draw();
+}
+
+async function loadRoomStickers(roomKey) {
+  if (!trayStickers) return;
+  trayStickers.innerHTML = "<p>Loading stickers...</p>";
+  const res = await fetch(`/api/rooms/${encodeURIComponent(roomKey)}/stickers`);
+  if (!res.ok) {
+    trayStickers.innerHTML = "<p>Could not load stickers.</p>";
+    return;
+  }
+  const data = await res.json();
+  trayStickers.innerHTML = "";
+
+  for (const sticker of data.stickers) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tray-sticker-btn";
+    btn.title = sticker.label || "Sticker";
+
+    const thumb = document.createElement("img");
+    thumb.src = sticker.image;
+    thumb.alt = sticker.label || "Sticker";
+    btn.appendChild(thumb);
+
+    btn.addEventListener("click", () => addOrSwapSticker(sticker));
+    trayStickers.appendChild(btn);
+  }
+}
+
+async function loadRooms() {
+  if (!roomSelect) return;
+  const res = await fetch("/api/rooms");
+  if (!res.ok) return;
+  const data = await res.json();
+  roomSelect.innerHTML = "";
+
+  for (const room of data.rooms) {
+    const opt = document.createElement("option");
+    opt.value = room.key;
+    const dateStr = room.created_at ? new Date(room.created_at).toLocaleDateString() : "";
+    const prefix = room.owner_name ? `${room.owner_name} — ` : "";
+    opt.textContent = `${prefix}${room.count} stickers${dateStr ? " (" + dateStr + ")" : ""}`;
+    if (room.key === root.dataset.roomKey) opt.selected = true;
+    roomSelect.appendChild(opt);
+  }
+
+  if (roomSelect.value) {
+    await loadRoomStickers(roomSelect.value);
+  }
 }
 
 canvas.addEventListener("pointerdown", (event) => {
@@ -171,6 +260,15 @@ canvas.addEventListener("pointerup", () => {
   drag = null;
 });
 
+if (swapBtn) {
+  swapBtn.addEventListener("click", () => {
+    if (!selected) return;
+    swapMode = !swapMode;
+    updateToolbar();
+    draw();
+  });
+}
+
 if (flipBtn) {
   flipBtn.addEventListener("click", () => {
     if (!selected) return;
@@ -184,6 +282,7 @@ if (deleteBtn) {
     if (!selected) return;
     placements = placements.filter((p) => p !== selected);
     selected = null;
+    swapMode = false;
     updateToolbar();
     draw();
   });
@@ -200,12 +299,19 @@ if (downloadBtn) {
   });
 }
 
+if (roomSelect) {
+  roomSelect.addEventListener("change", () => {
+    if (roomSelect.value) loadRoomStickers(roomSelect.value);
+  });
+}
+
 async function init() {
   photo = await loadImage(root.dataset.photo);
   canvas.width = photo.naturalWidth;
   canvas.height = photo.naturalHeight;
   updateToolbar();
   draw();
+  await loadRooms();
 }
 
 init();
