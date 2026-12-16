@@ -6,13 +6,13 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from flask import (
     Blueprint,
+    abort,
     flash,
     redirect,
     render_template,
     request,
     session,
     url_for,
-    abort,
 )
 
 from db import get_db
@@ -76,12 +76,12 @@ def room(room_key):
 
 @gallery_bp.route("/gallery/rooms/<room_key>/decorate")
 def decorate(room_key):
-    """Editor for placing stickers onto one room's photo."""
+    """Editor for placing stickers onto any user's room photo."""
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
 
-    found = get_user_room(session["user_id"], room_key)
-    if found is None or not found["room_id"]:
+    found = get_public_room(room_key)
+    if found is None or not found.get("room_id"):
         abort(404)
     return render_template("decorate.html", room=found)
 
@@ -120,7 +120,7 @@ def get_public_room(room_key):
     db = get_db()
     try:
         prediction = db.predictions.find_one({"_id": ObjectId(room_key)}, {"photo": 0})
-    except InvalidId:
+    except (InvalidId, TypeError):
         return None
     if prediction is None:
         return None
@@ -145,15 +145,6 @@ def public_room(room_key):
         abort(404)
     return render_template("public_room.html", room=found)
 
-@gallery_bp.route("/gallery/decorate/<room_key>")
-def decorate(room_key):
-    """Open any room in the sticker decorator."""
-    if "user_id" not in session:
-        return redirect(url_for("auth.login"))
-    found = get_public_room(room_key)
-    if found is None or not found.get("room_id"):
-        abort(404)
-    return render_template("decorate.html", room=found)
 
 def delete_user_items(user_id, item_ids):
     """Mark the user's items with these ids as deleted. Returns how many were."""
