@@ -75,6 +75,7 @@ def room(room_key):
 
 
 @gallery_bp.get("/decorate/<room_key>")
+@gallery_bp.get("/gallery/rooms/<room_key>/decorate")
 def decorate(room_key):
     """Open the room decorator for the current user's own room only."""
     if "user_id" not in session:
