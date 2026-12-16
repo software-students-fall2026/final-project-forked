@@ -265,3 +265,19 @@ def test_public_gallery_shows_all_rooms(client, mock_db):
 
     response = client.get("/gallery/public")
     assert response.status_code == 200
+
+
+def test_public_gallery_hides_own_rooms(client, mock_db):
+    """Users don't see their own rooms in the public gallery, only other users'."""
+    client.post("/register", data={"username": "hideme", "password": "pw"})
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+    dec1, dec2, _, other = upload_rooms(mock_db, uid)
+
+    room_ids = [room["id"] for room in gallery.get_public_rooms(exclude_user_id=uid)]
+    assert room_ids == [other]
+
+    page = client.get("/gallery/public").get_data(as_text=True)
+    assert f"/gallery/public/{other}" in page
+    assert f"/gallery/public/{dec1}" not in page
+    assert f"/gallery/public/{dec2}" not in page

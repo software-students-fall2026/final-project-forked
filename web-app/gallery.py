@@ -88,8 +88,8 @@ def decorate(room_key):
     return render_template("decorate.html", room=found)
 
 
-def get_public_rooms():
-    """Everyone's rooms, newest first."""
+def get_public_rooms(exclude_user_id=None):
+    """Everyone's rooms, newest first, leaving out `exclude_user_id`'s own."""
     db = get_db()
 
     usernames = {}
@@ -97,7 +97,8 @@ def get_public_rooms():
         usernames[str(user["_id"])] = user["username"]
 
     fields = {"user_id": 1, "room_id": 1, "created_at": 1, "items.deleted": 1}
-    predictions = db.predictions.find({}, fields).sort("_id", -1)
+    query = {"user_id": {"$ne": exclude_user_id}} if exclude_user_id else {}
+    predictions = db.predictions.find(query, fields).sort("_id", -1)
 
     rooms = []
     for prediction in predictions:
@@ -111,10 +112,11 @@ def get_public_rooms():
 
 @gallery_bp.route("/gallery/public")
 def public_gallery():
-    """Show the rooms of all users."""
+    """Show the rooms of all other users."""
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
-    return render_template("public_gallery.html", rooms=get_public_rooms())
+    rooms = get_public_rooms(exclude_user_id=session["user_id"])
+    return render_template("public_gallery.html", rooms=rooms)
 
 
 def get_public_room(room_key):
