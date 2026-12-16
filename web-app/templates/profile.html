@@ -20,11 +20,10 @@
     <p><strong>Stickers:</strong> {{ sticker_count }}</p>
   </div>
 
+   {% if is_me %}
   <div class="profile-links">
-    {% if is_me %}
     <a href="{{ url_for('gallery.gallery') }}">View my gallery</a>
-    {% endif %}
-    <a href="{{ url_for('profile.user_list') }}">All users</a>
   </div>
+  {% endif %}
 </section>
 {% endblock %}

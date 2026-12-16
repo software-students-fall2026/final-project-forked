@@ -9,6 +9,7 @@ pymongo = "*"
 python-dotenv = "*"
 mediapipe = "==1.2.3"
 numpy = "*"
+gunicorn = "*"
 
 [dev-packages]
 pytest = "*"
