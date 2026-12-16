@@ -126,9 +126,11 @@ def get_public_room(room_key):
         return None
 
     summary = room_summary(prediction)
-    owner = db.users.find_one(
-        {"_id": ObjectId(prediction.get("user_id"))}, {"username": 1}
-    )
+    owner_id = prediction.get("user_id")
+    try:
+        owner = db.users.find_one({"_id": ObjectId(owner_id)}, {"username": 1})
+    except (InvalidId, TypeError):
+        owner = None
     if owner:
         summary["owner_id"] = str(owner["_id"])
         summary["owner_name"] = owner["username"]

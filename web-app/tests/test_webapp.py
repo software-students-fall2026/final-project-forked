@@ -550,7 +550,7 @@ def test_api_rooms_lists_rooms_without_images(client, mock_db):
 
 
 def test_api_room_stickers(client, mock_db):
-    """A room's stickers come with image URLs; only the owner can list them."""
+    """Any room's visible stickers come with image URLs for logged-in users."""
     client.post("/register", data={"username": "apistick", "password": "pw"})
     with client.session_transaction() as sess:
         uid = sess["user_id"]
@@ -566,14 +566,16 @@ def test_api_room_stickers(client, mock_db):
             "image": "/stickers/s1.png",
         }
     ]
-    assert client.get(f"/api/rooms/{other}/stickers").status_code == 404
+    other_body = client.get(f"/api/rooms/{other}/stickers").get_json()
+    assert [s["id"] for s in other_body["stickers"]] == ["s9"]
+
     assert client.get("/api/rooms/not-an-id/stickers").status_code == 404
     client.post("/logout")
     assert client.get(f"/api/rooms/{older}/stickers").status_code == 401
 
 
-def test_sticker_image_served_to_owner_only(client, mock_db):
-    """Sticker PNGs are served as images, cached privately, and only to their owner."""
+def test_sticker_image_served_to_logged_in_users(client, mock_db):
+    """Sticker PNGs are served as images, cached privately, and accessible across users."""
     client.post("/register", data={"username": "stickimg", "password": "pw"})
     with client.session_transaction() as sess:
         uid = sess["user_id"]
@@ -585,12 +587,12 @@ def test_sticker_image_served_to_owner_only(client, mock_db):
     assert resp.mimetype == "image/png"
     assert resp.headers["Cache-Control"] == "private, max-age=86400"
 
-    for missing in (
-        "s2",
-        "s3",
-        "s9",
-        "nope",
-    ):  # deleted, no image, other user's, unknown
+    # another user's non-deleted sticker is also accessible to logged-in users
+    other_resp = client.get("/stickers/s9.png")
+    assert other_resp.status_code == 200
+    assert other_resp.data == PNG_BYTES
+
+    for missing in ("s2", "s3", "nope"):  # deleted, no image, unknown
         assert client.get(f"/stickers/{missing}.png").status_code == 404
     client.post("/logout")
     assert client.get("/stickers/s4.png").status_code == 401
