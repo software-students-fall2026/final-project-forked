@@ -170,9 +170,7 @@ def test_decorate_page_only_for_own_rooms_with_photos(client, mock_db):
     # The user's own public room displays the decorate link.
     own_public_page = client.get(f"/gallery/public/{dec1}")
     assert own_public_page.status_code == 200
-    assert f"/gallery/rooms/{dec1}/decorate" in own_public_page.get_data(
-        as_text=True
-    )
+    assert f"/gallery/rooms/{dec1}/decorate" in own_public_page.get_data(as_text=True)
 
     # Rooms without photos and invalid room IDs return 404.
     assert client.get(f"/gallery/rooms/{dec2}/decorate").status_code == 404
@@ -238,3 +236,32 @@ def test_gallery_delete_selected_items(client, mock_db):
     for data in ({"item_ids": ["b"], "room_key": other_key}, {"item_ids": ["b"]}):
         resp = client.post("/gallery/delete", data=data)
         assert resp.headers["Location"].endswith("/gallery")
+
+
+def test_public_gallery_requires_login(client):
+    """Logged-out users are redirected to login from the public gallery."""
+    response = client.get("/gallery/public")
+
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_public_gallery_shows_all_rooms(client, mock_db):
+    """The public gallery includes rooms belonging to multiple users."""
+    client.post("/register", data={"username": "publicuser", "password": "pw"})
+
+    with client.session_transaction() as sess:
+        uid = sess["user_id"]
+
+    dec1, dec2, _, other = upload_rooms(mock_db, uid)
+
+    rooms = gallery.get_public_rooms()
+    room_ids = [room["id"] for room in rooms]
+
+    assert dec1 in room_ids
+    assert dec2 in room_ids
+    assert other in room_ids
+    assert any(room["owner_name"] == "publicuser" for room in rooms)
+
+    response = client.get("/gallery/public")
+    assert response.status_code == 200
