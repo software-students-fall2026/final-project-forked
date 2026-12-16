@@ -158,7 +158,7 @@ def test_decorate_page_only_for_own_rooms_with_photos(client, mock_db):
 
     # The user cannot decorate another user's room.
     pub_decorate = client.get(f"/gallery/rooms/{other_with_photo}/decorate")
-    assert pub_decorate.status_code == 404
+    assert pub_decorate.status_code == 403
 
     # Another user's public room remains viewable without the decorate link.
     public_page = client.get(f"/gallery/public/{other_with_photo}")
