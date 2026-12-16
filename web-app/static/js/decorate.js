@@ -12,12 +12,13 @@ const flipBtn = document.getElementById("flip-btn");
 const deleteBtn = document.getElementById("delete-btn");
 const downloadBtn = document.getElementById("download-btn");
 
-let photo = null;      // the room photo's Image; its size becomes canvas.width/height
-let placements = [];   // every sticker on the canvas, in drawing order (last = on top)
-let maskedBoxes = [];  // original [x1, y1, x2, y2] regions cleared when a photo item moves/swaps/deletes
-let selected = null;   // the placement currently selected, or null
-let drag = null;       // what the current drag is doing: move / resize / rotate
-let swapMode = false;  // false = Add Sticker mode, true = Swap selected item in-place
+let photo = null;         // the room photo's Image; its size becomes canvas.width/height
+let placements = [];      // every sticker on the canvas, in drawing order (last = on top)
+let maskedBoxes = [];     // original [x1, y1, x2, y2] regions cleared when a photo item moves/swaps/deletes
+let allTrayStickers = []; // all stickers fetched from /api/stickers, sorted by object type
+let selected = null;      // the placement currently selected, or null
+let drag = null;          // what the current drag is doing: move / resize / rotate
+let swapMode = false;     // false = Add Sticker mode, true = Swap selected item in-place
 
 const HANDLE_R = 8;
 const ROTATE_OFFSET = 28;
@@ -35,8 +36,8 @@ function updateToolbar() {
   }
   if (trayModeHint) {
     trayModeHint.innerHTML = swapMode
-      ? "<strong>Swap Mode:</strong> Choose another user's room below and click a sticker to replace your selected item."
-      : "<strong>Add Mode:</strong> Click a sticker below to add it to your room.";
+      ? "<strong>Swap Mode:</strong> Filter by object type below and click a sticker to replace your selected item."
+      : "<strong>Add Mode:</strong> Filter by object type below and click a sticker to add it to your room.";
   }
   if (flipBtn) flipBtn.disabled = !hasSelection;
   if (deleteBtn) deleteBtn.disabled = !hasSelection;
@@ -160,6 +161,7 @@ async function addOrSwapSticker(sticker) {
     selected.img = img;
     selected.h = selected.w * aspect;
     selected.label = sticker.label;
+    selected.category = sticker.category;
     swapMode = false;
   } else {
     const w = Math.min(canvas.width * 0.25, img.naturalWidth || 150);
@@ -172,6 +174,7 @@ async function addOrSwapSticker(sticker) {
       rotation: 0,
       flipped: false,
       label: sticker.label,
+      category: sticker.category,
     };
     placements.push(placement);
     selected = placement;
@@ -202,31 +205,34 @@ async function preloadRoomItems(roomKey) {
       rotation: 0,
       flipped: false,
       label: sticker.label,
+      category: sticker.category,
       originBbox: [x1, y1, x2, y2],
     });
   }
 }
 
-async function loadRoomStickers(roomKey) {
+function renderTrayStickers(selectedCategory = "ALL") {
   if (!trayStickers) return;
-  trayStickers.innerHTML = "<p>Loading stickers...</p>";
-  const res = await fetch(`/api/rooms/${encodeURIComponent(roomKey)}/stickers`);
-  if (!res.ok) {
-    trayStickers.innerHTML = "<p>Could not load stickers.</p>";
-    return;
-  }
-  const data = await res.json();
   trayStickers.innerHTML = "";
 
-  for (const sticker of data.stickers) {
+  const filtered =
+    selectedCategory === "ALL"
+      ? allTrayStickers
+      : allTrayStickers.filter(
+          (s) => (s.category || "Other") === selectedCategory
+        );
+
+  for (const sticker of filtered) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tray-sticker-btn";
-    btn.title = sticker.label || "Sticker";
+    const category = sticker.category || "Other";
+    const owner = sticker.owner_name ? ` (${sticker.owner_name})` : "";
+    btn.title = `${category}: ${sticker.label || "Sticker"}${owner}`;
 
     const thumb = document.createElement("img");
     thumb.src = sticker.image;
-    thumb.alt = sticker.label || "Sticker";
+    thumb.alt = sticker.label || category;
     btn.appendChild(thumb);
 
     btn.addEventListener("click", () => addOrSwapSticker(sticker));
@@ -234,26 +240,39 @@ async function loadRoomStickers(roomKey) {
   }
 }
 
-async function loadRooms() {
+async function loadStickersByType() {
   if (!roomSelect) return;
-  const res = await fetch("/api/rooms");
-  if (!res.ok) return;
-  const data = await res.json();
-  roomSelect.innerHTML = "";
+  if (trayStickers) trayStickers.innerHTML = "<p>Loading stickers...</p>";
 
-  for (const room of data.rooms) {
+  const res = await fetch("/api/stickers");
+  if (!res.ok) {
+    if (trayStickers) trayStickers.innerHTML = "<p>Could not load stickers.</p>";
+    return;
+  }
+  const data = await res.json();
+  allTrayStickers = data.stickers || [];
+
+  const categories = [
+    ...new Set(allTrayStickers.map((s) => s.category || "Other")),
+  ].sort((a, b) => a.localeCompare(b));
+
+  roomSelect.innerHTML = "";
+  const allOpt = document.createElement("option");
+  allOpt.value = "ALL";
+  allOpt.textContent = `All Object Types (${allTrayStickers.length})`;
+  roomSelect.appendChild(allOpt);
+
+  for (const cat of categories) {
+    const count = allTrayStickers.filter(
+      (s) => (s.category || "Other") === cat
+    ).length;
     const opt = document.createElement("option");
-    opt.value = room.key;
-    const dateStr = room.created_at ? new Date(room.created_at).toLocaleDateString() : "";
-    const prefix = room.owner_name ? `${room.owner_name} — ` : "";
-    opt.textContent = `${prefix}${room.count} stickers${dateStr ? " (" + dateStr + ")" : ""}`;
-    if (room.key === root.dataset.roomKey) opt.selected = true;
+    opt.value = cat;
+    opt.textContent = `${cat} (${count})`;
     roomSelect.appendChild(opt);
   }
 
-  if (roomSelect.value) {
-    await loadRoomStickers(roomSelect.value);
-  }
+  renderTrayStickers("ALL");
 }
 
 canvas.addEventListener("pointerdown", (event) => {
@@ -325,7 +344,16 @@ if (swapBtn) {
     if (!selected) return;
     swapMode = true;
     updateToolbar();
-    if (roomSelect) roomSelect.focus();
+    if (roomSelect && selected.category) {
+      const hasCategory = [...roomSelect.options].some(
+        (opt) => opt.value === selected.category
+      );
+      if (hasCategory) {
+        roomSelect.value = selected.category;
+        renderTrayStickers(selected.category);
+      }
+      roomSelect.focus();
+    }
     draw();
   });
 }
@@ -363,7 +391,7 @@ if (downloadBtn) {
 
 if (roomSelect) {
   roomSelect.addEventListener("change", () => {
-    if (roomSelect.value) loadRoomStickers(roomSelect.value);
+    renderTrayStickers(roomSelect.value);
   });
 }
 
@@ -374,7 +402,7 @@ async function init() {
   await preloadRoomItems(root.dataset.roomKey);
   updateToolbar();
   draw();
-  await loadRooms();
+  await loadStickersByType();
 }
 
 init();
