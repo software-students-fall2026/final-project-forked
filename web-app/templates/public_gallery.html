@@ -11,7 +11,7 @@
 
 {% if rooms %}
 <ul class="room-list">
-  {% for room in rooms %}
+  {% for room in rooms if room.owner_id != session.get("user_id") %}
   {% set count = room["items"] | length %}
   <li>
     <div class="room-card">
