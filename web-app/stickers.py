@@ -40,6 +40,7 @@ def sticker_json(item):
         data["bbox"] = item["bbox"]
     return data
 
+
 def find_sticker(item_id):
     """Any non-deleted item with this id across users, or None."""
     match = {"$elemMatch": {"id": item_id, "deleted": {"$ne": True}}}
