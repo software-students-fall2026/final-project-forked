@@ -2,12 +2,13 @@
 
 from datetime import datetime, timezone
 
-import gallery
 from test_webapp import (  # pylint: disable=unused-import
     ROOM_A,
     fixture_client,
     fixture_mock_db,
 )
+
+import gallery
 
 
 def upload_rooms(mock_db, uid):
