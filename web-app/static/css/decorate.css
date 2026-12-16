@@ -61,3 +61,8 @@
   object-fit: contain;
   filter: drop-shadow(0 0 2px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
 }
+
+.tray-sticker-btn:hover {
+  border-color: var(--blue);
+  background: var(--lime);
+}
