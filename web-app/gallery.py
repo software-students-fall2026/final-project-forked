@@ -80,7 +80,7 @@ def decorate(room_key):
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
     found = get_public_room(room_key)
-    if found is None:
+    if found is None or not found.get("room_id"):
         abort(404)
     if found.get("owner_id") != session["user_id"]:
         abort(403)
