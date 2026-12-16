@@ -535,7 +535,9 @@ def test_api_rooms_lists_rooms_without_images(client, mock_db):
     with client.session_transaction() as sess:
         uid = sess["user_id"]
     older, newer, other = upload_sticker_rooms(mock_db, uid)
-    mock_db.predictions.update_one({"_id": mongomock.ObjectId(other)}, {"$set": {"user_id": other_uid}})
+    mock_db.predictions.update_one(
+        {"_id": mongomock.ObjectId(other)}, {"$set": {"user_id": other_uid}}
+    )
 
     body = client.get("/api/rooms").get_json()
     assert [r["key"] for r in body["rooms"]] == [newer, older, other]
