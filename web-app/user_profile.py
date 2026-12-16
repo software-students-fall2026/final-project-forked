@@ -2,9 +2,10 @@
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from flask import Blueprint, redirect, render_template, session, url_for, abort
+from flask import Blueprint, abort, redirect, render_template, session, url_for
 
 from db import get_db
+from gallery import get_user_rooms
 
 profile_bp = Blueprint("profile", __name__)
 
@@ -32,14 +33,14 @@ def count_rooms_and_stickers(user_id):
 
 
 def show_profile(user):
-    """Render the profile page for a user."""
+    """Render the profile page for a user, including all of their rooms."""
     user_id = str(user["_id"])
-    room_count, sticker_count = count_rooms_and_stickers(user_id)
+    rooms = get_user_rooms(user_id)
+    room_count = len(rooms)
+    sticker_count = sum(len(room["items"]) for room in rooms)
 
     is_me = user_id == session["user_id"]
-    email = None
-    if is_me:
-        email = user.get("email")
+    email = user.get("email") if is_me else None
 
     return render_template(
         "profile.html",
@@ -49,6 +50,7 @@ def show_profile(user):
         joined=user["_id"].generation_time,
         room_count=room_count,
         sticker_count=sticker_count,
+        rooms=rooms,
     )
 
 
