@@ -81,14 +81,15 @@ Add `--volumes` only when you want to permanently erase the local database.
 
 ## Configuration
 
-Docker Compose starts with the defaults below, so no extra setup is needed. To change a value, edit the `environment:` section of that container in [docker-compose.yml](docker-compose.yml), then run `docker compose up -d` to apply the changes.
+Docker Compose starts with the defaults below. To customize them, copy [.env.example](.env.example) to `.env`, then run `docker compose up -d` to apply any changes.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `MONGO_URI` | `mongodb://mongo:27017/forked` in Docker Compose, `mongodb://localhost:27017/` otherwise | Database address. |
-| `MONGO_DBNAME` | `myappdb` | Database name. |
-| `ML_CLIENT_URL` | `http://ml-client:6700` in Docker Compose, `http://localhost:6700` otherwise | ML client address the web app sends photos to. |
-| `ML_CLIENT_PORT` | `6700` | Port for the ML client. |
+| `MONGO_URI` | `mongodb://localhost:27017/` | Database address when developing locally without docker containers for web-app and ml-client. |
+| `ML_CLIENT_URL` | `http://localhost:6700` | ML API base URL when running developing locally without docker containers for web-app and ml-client. |
+| `WEB_APP_PORT` | `5000` | Port for the web app. |
+| `ML_CLIENT_PORT` | `27017` | Host port for MongoDB. The containers connect to port 27017 inside Docker Compose. |
+| `MONGO_PORT` | `6700` | Port for the ML client. |
 | `SECRET_KEY` | A development key | Flask session-signing key. Use a private key for shared deployments. |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | Unset | Email account that sends password reset links. When unset, the link is printed in the web app's logs instead. |
 | `MAIL_SERVER`, `MAIL_PORT` | `smtp.gmail.com`, `587` | Mail server for password reset emails. |
@@ -161,7 +162,8 @@ Run each block from the repository root. Each subsystem needs at least 80% test 
 ```bash
 cd web-app
 pipenv sync --dev
-pipenv run pytest tests/ --cov=. --cov-report=term-missing
+pipenv run coverage run --source=. -m pytest tests/
+pipenv run coverage report --omit="tests/*"
 ```
 
 **ML client**
@@ -169,7 +171,8 @@ pipenv run pytest tests/ --cov=. --cov-report=term-missing
 ```bash
 cd machine-learning-client
 pipenv sync --dev
-pipenv run pytest tests/ --cov=. --cov-report=term-missing
+pipenv run coverage run --source=. -m pytest tests/
+pipenv run coverage report --omit="tests/*"
 ```
 
 ### Formatting and linting
@@ -178,5 +181,5 @@ Run these commands inside `web-app/` or `machine-learning-client/` before openin
 
 ```bash
 pipenv run black .
-pipenv run pylint --recursive=y .
+pipenv run pylint *.py tests/*.py
 ```
