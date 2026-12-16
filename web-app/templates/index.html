@@ -6,45 +6,50 @@
 />
 {% endblock %} {% block content %}
 
-<p>Hello, World!</p>
-
 {% if username %}
-<h3>Image upload</h3>
-<form
-  method="POST"
-  id="upload-form"
-  action="{{ url_for('upload_image') }}"
-  enctype="multipart/form-data"
->
-  <input
-    type="file"
-    id="image-file"
-    name="image_file"
-    accept=".jpg,.jpeg,.png,.webp"
-    required
-  />
-  <input type="submit" id="submit-button" value="Submit" />
-</form>
+<div class="workspace">
+  <div class="photo-area">
+    <div class="image-container">
+      <canvas id="detection-canvas" hidden></canvas>
+    </div>
+  </div>
 
-<p id="message" role="status"></p>
+  <div class="sidebar">
+    <h3>Image upload</h3>
+    <form
+      method="POST"
+      id="upload-form"
+      action="{{ url_for('upload_image') }}"
+      enctype="multipart/form-data"
+    >
+      <input
+        type="file"
+        id="image-file"
+        name="image_file"
+        accept=".jpg,.jpeg,.png,.webp"
+        required
+      />
+      <input type="submit" id="submit-button" value="Submit" />
+    </form>
 
-<div class="image-container">
-  <canvas id="detection-canvas" hidden></canvas>
+    <p id="message" role="status"></p>
+
+    <div class="objects-panel">
+      <h3>Detected Objects</h3>
+      <ul id="detection-list"></ul>
+    </div>
+
+    <div id="editor" hidden>
+      <button type="button" id="add-button" disabled>Add object</button>
+      <span id="selection-controls" hidden>
+        <input id="label-input" maxlength="40" placeholder="Label" />
+        <select id="category-select"></select>
+        <button type="button" id="delete-button" disabled>Delete selected</button>
+      </span>
+      <button type="button" id="save-button" disabled>Save changes</button>
+    </div>
+  </div>
 </div>
-
-<div id="editor" hidden>
-  <button type="button" id="add-button" disabled>Add object</button>
-  <span id="selection-controls" hidden>
-    <input id="label-input" maxlength="40" placeholder="Label" />
-    <select id="category-select"></select>
-    <button type="button" id="delete-button" disabled>Delete selected</button>
-  </span>
-  <button type="button" id="save-button" disabled>Save changes</button>
-</div>
-
-<h3>Detected Objects</h3>
-
-<ul id="detection-list"></ul>
 
 <script src="{{ url_for('static', filename='js/index.js') }}" defer></script>
 {% else %}

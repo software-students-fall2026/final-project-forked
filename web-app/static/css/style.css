@@ -1,17 +1,34 @@
 :root {
-    --accent: #2f5d50;
-    --accent-dark: #234539;
-    --border: #ccc;
-    --muted: #666;
-    --radius: 8px;
+  --page: #e9e8e1;
+  --panel: #f5f4ee;
+  --blue: #2338d6;
+  --ink: #141a3a;
+  --lime: #d8ff3c;
+  --screen: #0d1117;
 }
 
 body {
-    font-family: "Quicksand", system-ui, sans-serif;
+  box-sizing: border-box;
+  height: 100vh;
+  margin: 0;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Quicksand", system-ui, sans-serif;
 }
 
 h1, h2 {
     font-family: "Archivo Black", system-ui, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 .button-link:hover,
@@ -53,4 +70,83 @@ h1, h2 {
 .back-link:hover {
     color: var(--acent);
     text-decoration: underline;
+}
+
+/* ---- Tabs on top of the box ---- */
+.site-header {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+/* Title tab: title with "Signed in as" under it */
+.site-header > div {
+  padding: 0.6rem 1.2rem;
+  border-radius: 12px 12px 0 0;
+  background: var(--blue);
+  color: var(--panel);
+}
+
+.site-header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  text-transform: uppercase;
+}
+
+.site-header h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-header > div span {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.site-header nav {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.site-header nav a {
+  padding: 0.5rem 1rem;
+  border: 3px solid var(--blue);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.site-header nav a:hover {
+  background: var(--lime);
+}
+
+.site-header nav form {
+  align-self: center;
+  margin-left: 0.5rem;
+}
+
+.site-header a {
+  color: #efe6c4;
+}
+
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem;
+  border: 3px solid var(--blue);
+  border-radius: 0 12px 12px 12px;
+  background: var(--panel);
 }
