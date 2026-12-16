@@ -5,6 +5,12 @@
   --ink: #141a3a;
   --lime: #d8ff3c;
   --screen: #0d1117;
+  --grey: #d6d5cf;
+
+  --text-size: 0.95rem;
+  --control-gap: 0.5rem;
+  --side-width: 320px;
+  --layout-gap: 1rem;
 }
 
 body {
@@ -18,10 +24,13 @@ body {
   background: var(--page);
   color: var(--ink);
   font-family: "Quicksand", system-ui, sans-serif;
+  font-size: var(--text-size);
+  line-height: 1.4;
 }
 
-h1, h2 {
-    font-family: "Archivo Black", system-ui, sans-serif;
+h1,
+h2 {
+  font-family: "Archivo Black", system-ui, sans-serif;
 }
 
 button,
@@ -31,55 +40,133 @@ textarea {
   font: inherit;
 }
 
-.button-link:hover,
-.button:hover {
-    background: var(--acent-dark);
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-    background: var(--accent);
-    color: #fff;
-    font: inherit;
-    text-decoration: none;
-    cursor: pointer;
+:where(button, input[type="submit"], .button, .button-link) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0.45rem 1.1rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.button-link:hover,
-.button:hover {
-    background: var(--acent-dark);
+:where(.button.secondary) {
+  border-color: var(--blue);
+  background: var(--panel);
+  color: var(--blue);
 }
 
-.button:disabled {
-  background: #ddd;
-  border-color: #ddd;
-  color: #888;
+:where(button.active) {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--lime);
+}
+
+:where(button, input[type="submit"], .button, .button-link):hover {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--lime);
+}
+
+:where(button, input[type="submit"], .button):disabled {
+  border-color: var(--grey);
+  background: var(--grey);
+  color: #8a8a85;
   cursor: not-allowed;
 }
 
-.button.secondary {
-  background: #fff;
-  color: var(--accent);
+:where(
+    select,
+    input:not([type]),
+    input[type="text"],
+    input[type="email"],
+    input[type="password"]
+  ) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border: 2px solid var(--blue);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+:where(select) {
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232338d6' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:where(select):hover {
+  background-color: var(--lime);
+}
+
+:where(select) option {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+:where(
+    button,
+    input,
+    select,
+    textarea,
+    .button,
+    .button-link
+  ):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: var(--control-gap);
+  padding: 0.45rem 1.1rem;
+  border: 2px solid var(--blue);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--blue);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--lime);
 }
 
 .back-link {
-    color: var(--muted);
-    text-decoration: none;
-    font-size: 0.95rem;
+  color: var(--blue);
+  text-decoration: none;
 }
 
 .back-link:hover {
-    color: var(--acent);
-    text-decoration: underline;
+  text-decoration: underline;
 }
 
-/* ---- Tabs on top of the box ---- */
 .site-header {
   display: flex;
   align-items: flex-end;
   gap: 0.4rem;
 }
 
-/* Title tab: title with "Signed in as" under it */
 .site-header > div {
   padding: 0.6rem 1.2rem;
   border-radius: 12px 12px 0 0;
@@ -100,7 +187,6 @@ textarea {
 
 .site-header > div span {
   display: block;
-  font-size: 0.8rem;
 }
 
 .site-header nav {
@@ -116,7 +202,6 @@ textarea {
   border-radius: 10px 10px 0 0;
   background: var(--panel);
   color: var(--ink);
-  font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
   text-transform: uppercase;
@@ -127,18 +212,27 @@ textarea {
 }
 
 .site-header nav form {
-  align-self: center;
-  margin-left: 0.5rem;
-}
-
-.site-header a {
-  color: #efe6c4;
-}
-
-.site-header nav {
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  margin: 0;
+}
+
+.site-header nav button {
+  padding: 0.5rem 1rem;
+  border: 3px solid var(--blue);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: inherit;
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.site-header nav button:hover {
+  border-color: var(--blue);
+  background: var(--lime);
+  color: var(--ink);
 }
 
 main {
@@ -149,4 +243,47 @@ main {
   border: 3px solid var(--blue);
   border-radius: 0 12px 12px 12px;
   background: var(--panel);
+}
+
+.workspace,
+.room-layout {
+  --frame-height: min(
+    100cqh,
+    (100cqw - var(--side-width) - var(--layout-gap)) * 10 / 16
+  );
+  container-type: size;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--layout-gap);
+}
+
+.photo-area,
+.room-photo-area {
+  flex: none;
+  width: calc(var(--frame-height) * 16 / 10);
+  height: var(--frame-height);
+}
+
+.image-container,
+.decorate-frame,
+.room-photo-area .room-photo {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+  background: var(--screen);
+}
+
+.sidebar,
+.room-stickers {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--side-width);
+  height: var(--frame-height);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
 }

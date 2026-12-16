@@ -29,9 +29,7 @@
 
     <div class="room-stickers">
       {% if room.room_id %}
-      <p class="decorate-link">
-        <a href="{{ url_for('gallery.decorate', room_key=room.id) }}">Decorate</a>
-      </p>
+      <a class="button-link decorate-link" href="{{ url_for('gallery.decorate', room_key=room.id) }}">Decorate</a>
       {% endif %}
 
       {% if room["items"] %}

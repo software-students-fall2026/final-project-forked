@@ -1,14 +1,8 @@
 .decorate-frame {
-  box-sizing: border-box;
-  width: min(100cqw, 100cqh * 16 / 9);
-  aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 3px solid var(--blue);
-  border-radius: 12px;
-  background: var(--screen);
 }
 
 #decorate-canvas {
@@ -21,17 +15,13 @@
 .decorate-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--control-gap);
   margin-bottom: 0.75rem;
-}
-
-.decorate-toolbar .active {
-  outline: 3px solid var(--lime);
 }
 
 #tray-room {
+  width: 100%;
   margin-bottom: 0.75rem;
-  font: inherit;
 }
 
 #tray-stickers {
@@ -53,6 +43,11 @@
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
+}
+
+.tray-sticker-btn:hover {
+  border-color: var(--blue);
+  background: var(--lime);
 }
 
 .tray-sticker-btn img {
