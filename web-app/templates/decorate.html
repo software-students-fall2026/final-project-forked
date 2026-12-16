@@ -8,19 +8,19 @@
 
 {% block content %}
 {% if room.owner_id == session.get('user_id') %}
-<p><a href="{{ url_for('gallery.room', room_key=room.id) }}">&larr; Back to room</a></p>
+<p><a class="back-link" href="{{ url_for('gallery.room', room_key=room.id) }}">&larr; Back to room</a></p>
 {% else %}
-<p><a href="{{ url_for('gallery.public_room', room_key=room.id) }}">&larr; Back to {{ room.owner_name or 'public' }} room</a></p>
+<p><a class="back-link" href="{{ url_for('gallery.public_room', room_key=room.id) }}">&larr; Back to {{ room.owner_name or 'public' }} room</a></p>
 {% endif %}
 
 <div id="decorator"
      data-photo="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
      data-room-key="{{ room.id }}">
   <div class="decorate-toolbar">
-    <button id="swap-btn" disabled>Swap</button>
-    <button id="flip-btn" disabled>Flip</button>
-    <button id="delete-btn" disabled>Delete</button>
-    <button id="download-btn">Download PNG</button>
+    <button id="swap-btn" class="button secondary" disabled>Swap</button>
+    <button id="flip-btn" class="button secondary" disabled>Flip</button>
+    <button id="delete-btn" class="button secondary" disabled>Delete</button>
+    <button id="download-btn" class="button">Download PNG</button>
   </div>
   <canvas id="decorate-canvas"></canvas>
   <aside class="tray">

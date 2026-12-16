@@ -72,4 +72,8 @@ def room_photo(room_id):
         download_name=photo.filename,
         max_age=3600,
     )
+    # "private": only the user's own browser may cache it, not shared caches;
+    # "nosniff": browsers must treat the file as the image type we say it is
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    response.headers["X-Content-Type-Options"] = "nosniff"
     return response
