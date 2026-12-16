@@ -86,27 +86,26 @@ def decorate(room_key):
         abort(403)
     return render_template("decorate.html", room=found)
 
-def get_public_room(room_key):
-    """Show one room from any user."""
-    db = get_db()
-    try:
-        prediction = db.predictions.find_one({"_id": ObjectId(room_key)}, {"photo": 0})
-    except (InvalidId, TypeError):
-        return None
-    if prediction is None:
-        return None
 
-    summary = room_summary(prediction)
-    owner_id = prediction.get("user_id")
-    if owner_id is not None:
-        summary["owner_id"] = str(owner_id)
-    try:
-        owner = db.users.find_one({"_id": ObjectId(owner_id)}, {"username": 1})
-    except (InvalidId, TypeError):
-        owner = None
-    if owner:
-        summary["owner_name"] = owner["username"]
-    return summary
+def get_public_rooms():
+    """Everyone's rooms, newest first."""
+    db = get_db()
+
+    usernames = {}
+    for user in db.users.find({}, {"username": 1}):
+        usernames[str(user["_id"])] = user["username"]
+
+    fields = {"user_id": 1, "room_id": 1, "created_at": 1, "items.deleted": 1}
+    predictions = db.predictions.find({}, fields).sort("_id", -1)
+
+    rooms = []
+    for prediction in predictions:
+        summary = room_summary(prediction)
+        summary["owner_id"] = prediction.get("user_id")
+        summary["owner_name"] = usernames.get(summary["owner_id"])
+        rooms.append(summary)
+
+    return rooms
 
 
 @gallery_bp.route("/gallery/public")
@@ -129,12 +128,13 @@ def get_public_room(room_key):
 
     summary = room_summary(prediction)
     owner_id = prediction.get("user_id")
+    if owner_id is not None:
+        summary["owner_id"] = str(owner_id)
     try:
         owner = db.users.find_one({"_id": ObjectId(owner_id)}, {"username": 1})
     except (InvalidId, TypeError):
         owner = None
     if owner:
-        summary["owner_id"] = str(owner["_id"])
         summary["owner_name"] = owner["username"]
     return summary
 
