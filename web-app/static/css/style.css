@@ -212,8 +212,27 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .site-header nav form {
-  align-self: center;
-  margin-left: var(--control-gap);
+  display: flex;
+  margin: 0;
+}
+
+.site-header nav button {
+  padding: 0.5rem 1rem;
+  border: 3px solid var(--blue);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: inherit;
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.site-header nav button:hover {
+  border-color: var(--blue);
+  background: var(--lime);
+  color: var(--ink);
 }
 
 main {
