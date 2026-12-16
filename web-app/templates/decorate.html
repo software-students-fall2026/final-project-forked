@@ -3,16 +3,21 @@
 {% block title %}Decorate{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/decorate.css' )}}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/decorate.css') }}" />
 {% endblock %}
 
 {% block content %}
-<p><a class="back-link" href="{{ url_for('gallery.room', room_key=room.id) }}">&larr;Back to room</a></p>
+{% if room.owner_id == session.get('user_id') %}
+<p><a class="back-link" href="{{ url_for('gallery.room', room_key=room.id) }}">&larr; Back to room</a></p>
+{% else %}
+<p><a class="back-link" href="{{ url_for('gallery.public_room', room_key=room.id) }}">&larr; Back to {{ room.owner_name or 'public' }} room</a></p>
+{% endif %}
 
 <div id="decorator"
      data-photo="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
      data-room-key="{{ room.id }}">
   <div class="decorate-toolbar">
+    <button id="swap-btn" class="button secondary" disabled>Swap</button>
     <button id="flip-btn" class="button secondary" disabled>Flip</button>
     <button id="delete-btn" class="button secondary" disabled>Delete</button>
     <button id="download-btn" class="button">Download PNG</button>
