@@ -76,13 +76,15 @@ def room(room_key):
 
 @gallery_bp.route("/gallery/rooms/<room_key>/decorate")
 def decorate(room_key):
-    """Editor for placing stickers onto any user's room photo."""
+    """Allow users to decorate their own rooms."""
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
 
-    found = get_public_room(room_key)
+    found = get_user_room(session["user_id"], room_key)
+
     if found is None or not found.get("room_id"):
         abort(404)
+
     return render_template("decorate.html", room=found)
 
 
