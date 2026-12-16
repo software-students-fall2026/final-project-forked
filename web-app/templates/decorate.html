@@ -9,11 +9,7 @@
 
 {% block content %}
 <div class="room-page">
-  {% if room.owner_id == session.get('user_id') %}
   <p><a class="back-link" href="{{ url_for('gallery.room', room_key=room.id) }}">&larr; Back to room</a></p>
-  {% else %}
-  <p><a class="back-link" href="{{ url_for('gallery.public_room', room_key=room.id) }}">&larr; Back to {{ room.owner_name or 'public' }} room</a></p>
-  {% endif %}
 
   <div id="decorator"
        class="room-layout"
@@ -27,12 +23,16 @@
 
     <aside class="room-stickers tray">
       <div class="decorate-toolbar">
-        <button id="swap-btn" class="button secondary" disabled>Swap</button>
-        <button id="flip-btn" class="button secondary" disabled>Flip</button>
-        <button id="delete-btn" class="button secondary" disabled>Delete</button>
-        <button id="download-btn" class="button">Download PNG</button>
+        <button id="add-mode-btn" class="button secondary active" type="button">Add Sticker</button>
+        <button id="swap-btn" class="button secondary" type="button" disabled>Swap</button>
+        <button id="flip-btn" class="button secondary" type="button" disabled>Flip</button>
+        <button id="delete-btn" class="button secondary" type="button" disabled>Delete</button>
+        <button id="download-btn" class="button" type="button">Download PNG</button>
       </div>
-      <select id="tray-room"></select>
+      <p id="tray-mode-hint" class="tray-hint">
+        <strong>Add Mode:</strong> Click a sticker below to add it to your room.
+      </p>
+      <select id="tray-room" aria-label="Choose room stickers"></select>
       <div id="tray-stickers"></div>
     </aside>
   </div>

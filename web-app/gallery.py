@@ -74,17 +74,17 @@ def room(room_key):
     return render_template("room.html", room=found)
 
 
-@gallery_bp.route("/gallery/rooms/<room_key>/decorate")
+@gallery_bp.get("/decorate/<room_key>")
+@gallery_bp.get("/gallery/rooms/<room_key>/decorate")
 def decorate(room_key):
-    """Allow users to decorate their own rooms."""
+    """Open the room decorator for the current user's own room only."""
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
-
-    found = get_user_room(session["user_id"], room_key)
-
+    found = get_public_room(room_key)
     if found is None or not found.get("room_id"):
         abort(404)
-
+    if found.get("owner_id") != session["user_id"]:
+        abort(403)
     return render_template("decorate.html", room=found)
 
 
@@ -129,12 +129,13 @@ def get_public_room(room_key):
 
     summary = room_summary(prediction)
     owner_id = prediction.get("user_id")
+    if owner_id is not None:
+        summary["owner_id"] = str(owner_id)
     try:
         owner = db.users.find_one({"_id": ObjectId(owner_id)}, {"username": 1})
     except (InvalidId, TypeError):
         owner = None
     if owner:
-        summary["owner_id"] = str(owner["_id"])
         summary["owner_name"] = owner["username"]
     return summary
 
