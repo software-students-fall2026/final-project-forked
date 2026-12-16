@@ -1,0 +1,75 @@
+/* ---- Profile page ---- */
+.profile-card {
+  box-sizing: border-box;
+  max-width: 480px;
+  padding: 1.25rem 1.5rem;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.profile-card h2 {
+  margin: 0 0 1rem;
+  color: var(--blue);
+  text-transform: uppercase;
+}
+
+.profile-details p {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-bottom: 1px dashed #c9c8c0;
+}
+
+.profile-details p:last-child {
+  border-bottom: none;
+}
+
+.profile-details strong {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+}
+
+.profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.profile-links a,
+.user-list a {
+  padding: 0.45rem 1rem;
+  border: 3px solid var(--blue);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.profile-links a:hover,
+.user-list a:hover {
+  background: var(--lime);
+}
+
+/* ---- All users list ---- */
+.user-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-list a {
+  display: inline-block;
+  text-transform: none;
+}
