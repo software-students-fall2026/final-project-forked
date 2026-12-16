@@ -40,29 +40,41 @@ jobs:
             docker compose push ml-client web-app
           done
 
-  # deploy:
-  #   runs-on: ubuntu-latest
-  #   needs: build_and_push
-  #
-  #   steps:
-  #     - name: Deploy to Digital Ocean droplet via SSH action
-  #       uses: appleboy/ssh-action@v1
-  #       env:
-  #         DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-  #         DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-  #       with:
-  #         host: ${{ secrets.HOST }}
-  #         username: ${{ secrets.USERNAME }}
-  #         key: ${{ secrets.SSHKEY }}
-  #         passphrase: ${{ secrets.PASSPHRASE }}
-  #         envs: APP_DIR,SERVICE_NAME,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN
-  #         script: |
-  #           # Stop at the first failing command
-  #           set -e
-  #           cd "$APP_DIR"
-  #           # Log in to Docker Hub
-  #           echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
-  #           # Pull the new image for this service only
-  #           docker compose pull "$SERVICE_NAME"
-  #           # Recreate whatever changed and leave the other services running
-  #           docker compose up -d
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build_and_push
+    env:
+      APP_DIR: /opt/forked
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@v7
+
+      - name: Copy docker-compose.yml to the droplet
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSHKEY }}
+          source: docker-compose.yml
+          target: ${{ env.APP_DIR }}
+
+      - name: Pull the new images and restart
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSHKEY }}
+          envs: APP_DIR,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN
+          script: |
+            set -e
+            cd "$APP_DIR"
+            grep -q '^SECRET_KEY=.' .env || { echo "SECRET_KEY is missing from $APP_DIR/.env"; exit 1; }
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            docker compose pull ml-client web-app
+            docker logout
+            docker compose up -d --no-build
+            docker image prune -f
+            docker compose ps
