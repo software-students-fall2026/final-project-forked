@@ -2,19 +2,28 @@
 
 {% block title %}{{ 'My Profile' if is_me else username }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}" />
+{% endblock %}
+
 {% block content %}
-<h2>{{ 'My Profile' if is_me else username + "'s Profile" }}</h2>
+<section class="profile-card">
+  <h2>{{ 'My Profile' if is_me else username + "'s Profile" }}</h2>
 
-<p><strong>Username:</strong> {{ username }}</p>
-{% if is_me %}
-<p><strong>Email:</strong> {{ email or 'Not set' }}</p>
-{% endif %}
-<p><strong>Member since:</strong> {{ joined.strftime('%b %d, %Y') }}</p>
-<p><strong>Rooms:</strong> {{ room_count }}</p>
-<p><strong>Stickers:</strong> {{ sticker_count }}</p>
+  <div class="profile-details">
+    <p><strong>Username:</strong> {{ username }}</p>
+    {% if is_me %}
+    <p><strong>Email:</strong> {{ email or 'Not set' }}</p>
+    {% endif %}
+    <p><strong>Member since:</strong> {{ joined.strftime('%b %d, %Y') }}</p>
+    <p><strong>Rooms:</strong> {{ room_count }}</p>
+    <p><strong>Stickers:</strong> {{ sticker_count }}</p>
+  </div>
 
-{% if is_me %}
-<p><a href="{{ url_for('gallery.gallery') }}">View my gallery</a></p>
-{% endif %}
-<p><a href="{{ url_for('profile.user_list') }}">All users</a></p>
+   {% if is_me %}
+  <div class="profile-links">
+    <a href="{{ url_for('gallery.gallery') }}">View my gallery</a>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

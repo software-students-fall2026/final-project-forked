@@ -7,6 +7,8 @@
 
 Forked is a web app that turns photos of rooms into furniture stickers. Upload a photo of a room and the app finds the furniture in it, labels each piece, and cuts it out as a sticker. You can fix the results by moving, resizing, renaming or deleting boxes, or by drawing new ones. Your rooms are saved to your gallery, and you can browse rooms other people have shared. In the decorator, you can place anyone's stickers onto a room photo and download the result.
 
+**Try it live: [http://107.170.42.11/](http://107.170.42.11/)**
+
 ## Container Images
 
 - [Web app](https://hub.docker.com/r/shuowu6529/forked-web-app)
