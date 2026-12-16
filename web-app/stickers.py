@@ -29,13 +29,16 @@ def visible(item):
 
 
 def sticker_json(item):
-    """What the tray needs about one sticker."""
-    return {
+    """Turn one stored item into the JSON the sticker tray expects."""
+    data = {
         "id": item["id"],
-        "label": item.get("label"),
-        "category": item.get("category"),
+        "label": item.get("label", ""),
+        "category": item.get("category", ""),
         "image": url_for("stickers.sticker_image", item_id=item["id"]),
     }
+    if "bbox" in item:
+        data["bbox"] = item["bbox"]
+    return data
 
 
 def find_sticker(item_id):

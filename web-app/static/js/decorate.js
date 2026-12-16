@@ -5,6 +5,8 @@ const ctx = canvas.getContext("2d");
 
 const roomSelect = document.getElementById("tray-room");
 const trayStickers = document.getElementById("tray-stickers");
+const trayModeHint = document.getElementById("tray-mode-hint");
+const addModeBtn = document.getElementById("add-mode-btn");
 const swapBtn = document.getElementById("swap-btn");
 const flipBtn = document.getElementById("flip-btn");
 const deleteBtn = document.getElementById("delete-btn");
@@ -12,23 +14,39 @@ const downloadBtn = document.getElementById("download-btn");
 
 let photo = null;      // the room photo's Image; its size becomes canvas.width/height
 let placements = [];   // every sticker on the canvas, in drawing order (last = on top)
+let maskedBoxes = [];  // original [x1, y1, x2, y2] regions cleared when a photo item moves/swaps/deletes
 let selected = null;   // the placement currently selected, or null
 let drag = null;       // what the current drag is doing: move / resize / rotate
-let swapMode = false;  // when true, clicking a tray sticker replaces `selected` in-place
+let swapMode = false;  // false = Add Sticker mode, true = Swap selected item in-place
 
 const HANDLE_R = 8;
 const ROTATE_OFFSET = 28;
 
 function updateToolbar() {
   const hasSelection = Boolean(selected);
+  if (!hasSelection) swapMode = false;
+
+  if (addModeBtn) {
+    addModeBtn.classList.toggle("active", !swapMode);
+  }
   if (swapBtn) {
     swapBtn.disabled = !hasSelection;
-    if (!hasSelection) swapMode = false;
-    swapBtn.textContent = swapMode ? "Cancel Swap" : "Swap";
     swapBtn.classList.toggle("active", swapMode);
+  }
+  if (trayModeHint) {
+    trayModeHint.innerHTML = swapMode
+      ? "<strong>Swap Mode:</strong> Choose another user's room below and click a sticker to replace your selected item."
+      : "<strong>Add Mode:</strong> Click a sticker below to add it to your room.";
   }
   if (flipBtn) flipBtn.disabled = !hasSelection;
   if (deleteBtn) deleteBtn.disabled = !hasSelection;
+}
+
+function detachFromPhoto(placement) {
+  if (placement && placement.originBbox) {
+    maskedBoxes.push(placement.originBbox);
+    placement.originBbox = null;
+  }
 }
 
 function drawSelection(p) {
@@ -69,6 +87,18 @@ function drawSelection(p) {
 function draw(withHandles = true) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(photo, 0, 0);
+
+  // Blur-patch any original background item that was moved, swapped, or deleted
+  for (const [x1, y1, x2, y2] of maskedBoxes) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x1, y1, x2 - x1, y2 - y1);
+    ctx.clip();
+    ctx.filter = "blur(18px)";
+    ctx.drawImage(photo, 0, 0);
+    ctx.restore();
+  }
+
   for (const p of placements) {
     ctx.save();
     ctx.translate(p.x, p.y);          // move the origin to the sticker's center
@@ -92,12 +122,6 @@ function toLocal(p, pt) {
   const dx = pt.x - p.x, dy = pt.y - p.y;
   const c = Math.cos(-p.rotation), s = Math.sin(-p.rotation);
   return { x: dx * c - dy * s, y: dx * s + dy * c };
-}
-
-// and the reverse, for placing handles on screen
-function toWorld(p, lx, ly) {
-  const c = Math.cos(p.rotation), s = Math.sin(p.rotation);
-  return { x: p.x + lx * c - ly * s, y: p.y + lx * s + ly * c };
 }
 
 function hitHandle(p, pt) {
@@ -132,6 +156,7 @@ async function addOrSwapSticker(sticker) {
   const aspect = img.naturalHeight / (img.naturalWidth || 1);
 
   if (swapMode && selected) {
+    detachFromPhoto(selected);
     selected.img = img;
     selected.h = selected.w * aspect;
     selected.label = sticker.label;
@@ -154,6 +179,32 @@ async function addOrSwapSticker(sticker) {
 
   updateToolbar();
   draw();
+}
+
+async function preloadRoomItems(roomKey) {
+  if (!roomKey) return;
+  const res = await fetch(`/api/rooms/${encodeURIComponent(roomKey)}/stickers`);
+  if (!res.ok) return;
+  const data = await res.json();
+
+  for (const sticker of data.stickers) {
+    if (!sticker.bbox) continue;
+    const [x1, y1, x2, y2] = sticker.bbox;
+    const img = await loadImage(sticker.image);
+    const w = x2 - x1;
+    const h = y2 - y1;
+    placements.push({
+      img,
+      x: x1 + w / 2,
+      y: y1 + h / 2,
+      w,
+      h,
+      rotation: 0,
+      flipped: false,
+      label: sticker.label,
+      originBbox: [x1, y1, x2, y2],
+    });
+  }
 }
 
 async function loadRoomStickers(roomKey) {
@@ -242,6 +293,7 @@ canvas.addEventListener("pointermove", (event) => {
   const pt = toPhoto(event);
 
   if (drag.type === "move") {
+    detachFromPhoto(selected);
     selected.x = pt.x - drag.offsetX;
     selected.y = pt.y - drag.offsetY;
   } else if (drag.type === "resize") {
@@ -260,11 +312,20 @@ canvas.addEventListener("pointerup", () => {
   drag = null;
 });
 
+if (addModeBtn) {
+  addModeBtn.addEventListener("click", () => {
+    swapMode = false;
+    updateToolbar();
+    draw();
+  });
+}
+
 if (swapBtn) {
   swapBtn.addEventListener("click", () => {
     if (!selected) return;
-    swapMode = !swapMode;
+    swapMode = true;
     updateToolbar();
+    if (roomSelect) roomSelect.focus();
     draw();
   });
 }
@@ -280,6 +341,7 @@ if (flipBtn) {
 if (deleteBtn) {
   deleteBtn.addEventListener("click", () => {
     if (!selected) return;
+    detachFromPhoto(selected);
     placements = placements.filter((p) => p !== selected);
     selected = null;
     swapMode = false;
@@ -309,6 +371,7 @@ async function init() {
   photo = await loadImage(root.dataset.photo);
   canvas.width = photo.naturalWidth;
   canvas.height = photo.naturalHeight;
+  await preloadRoomItems(root.dataset.roomKey);
   updateToolbar();
   draw();
   await loadRooms();

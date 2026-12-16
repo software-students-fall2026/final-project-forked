@@ -1,22 +1,73 @@
-.image-container {
+.workspace {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.photo-area {
+  container-type: size;
   display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-/*
- * The canvas is drawn at the photo's full resolution (index.js sets
- * canvas.width/height to the image's natural size). These rules only limit
- * how big it is displayed, keeping its aspect ratio, so no detail is lost.
- */
-#detection-canvas {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 80vh;
+.image-container {
+  box-sizing: border-box;
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+  background: var(--screen);
 }
 
-/* keep the `hidden` attribute working, since display: block above overrides it */
+#detection-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
 #detection-canvas[hidden] {
+  display: none;
+}
+
+.sidebar {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+}
+
+.sidebar h3 {
+  margin: 0 0 0.5rem;
+  text-transform: uppercase;
+}
+
+#message {
+  margin: 0;
+}
+
+.objects-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#editor[hidden] {
   display: none;
 }
