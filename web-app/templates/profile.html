@@ -4,6 +4,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}" />
 {% endblock %}
 
 {% block content %}
@@ -20,10 +21,42 @@
     <p><strong>Stickers:</strong> {{ sticker_count }}</p>
   </div>
 
-   {% if is_me %}
+  {% if is_me %}
   <div class="profile-links">
     <a href="{{ url_for('gallery.gallery') }}">View my gallery</a>
   </div>
+  {% endif %}
+</section>
+
+<section class="profile-rooms">
+  <h3>{{ 'My Rooms' if is_me else username + "'s Rooms" }}</h3>
+
+  {% if not rooms %}
+    <p>{{ 'You haven\'t uploaded any rooms yet.' if is_me else username + " hasn't uploaded any rooms yet." }}</p>
+  {% else %}
+    <ul class="gallery">
+      {% for room in rooms %}
+        <li class="gallery-item">
+          {% set room_url = url_for('gallery.room', room_key=room.id)
+             if is_me
+             else url_for('gallery.public_room', room_key=room.id) %}
+
+          <a href="{{ room_url }}">
+            {% if room.room_id %}
+              <img
+                class="room-photo"
+                src="{{ url_for('rooms.room_photo', room_id=room.room_id) }}"
+                alt="{{ username }}'s room"
+              />
+            {% endif %}
+            {% if room.created_at %}
+              <p>Uploaded on {{ room.created_at.strftime('%b %d, %Y') }}</p>
+            {% endif %}
+            <p>{{ room["items"]|length }} sticker{{ 's' if room["items"]|length != 1 else '' }}</p>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
   {% endif %}
 </section>
 {% endblock %}
