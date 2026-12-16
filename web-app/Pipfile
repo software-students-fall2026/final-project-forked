@@ -8,6 +8,7 @@ flask = "*"
 dotenv = "*"
 pymongo = "*"
 requests = "*"
+gunicorn = "*"
 
 [dev-packages]
 pylint = "*"
