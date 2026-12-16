@@ -3,7 +3,7 @@
 The editor's sticker tray loads data in small pieces instead of embedding
 every sticker in the page:
 
-    GET /api/rooms                  the user's rooms (no images), for the room picker
+    GET /api/rooms                  all users' rooms (no images), for the room picker
     GET /api/rooms/<key>/stickers   one room's stickers, with an image URL each
     GET /stickers/<id>.png          one sticker's PNG, cached by the browser
 
@@ -18,7 +18,7 @@ from io import BytesIO
 from flask import Blueprint, abort, jsonify, send_file, session, url_for
 
 from db import get_db
-from gallery import get_user_room
+from gallery import get_public_room
 
 stickers_bp = Blueprint("stickers", __name__)
 
@@ -38,11 +38,11 @@ def sticker_json(item):
     }
 
 
-def find_sticker(user_id, item_id):
-    """The user's non-deleted item with this id, or None."""
+def find_sticker(item_id):
+    """Any non-deleted item with this id across users, or None."""
     match = {"$elemMatch": {"id": item_id, "deleted": {"$ne": True}}}
     prediction = get_db().predictions.find_one(
-        {"user_id": user_id, "items": match},
+        {"items": match},
         {"items": match},  # return only the matching item, not the whole room
     )
     return prediction["items"][0] if prediction else None
@@ -50,18 +50,21 @@ def find_sticker(user_id, item_id):
 
 @stickers_bp.get("/api/rooms")
 def list_rooms():
-    """The user's rooms that still have stickers, newest first, without images."""
+    """All users' rooms that still have stickers, newest first, without images."""
     if "user_id" not in session:
         return jsonify(error="Please log in."), 401
 
-    predictions = (
-        get_db()
-        .predictions.find(
-            {"user_id": session["user_id"]},
-            {"items.image": 0},  # images are big and not needed for the list
-        )
-        .sort("created_at", -1)
-    )
+    db = get_db()
+    usernames = {
+        str(user["_id"]): user["username"]
+        for user in db.users.find({}, {"username": 1})
+    }
+
+    predictions = db.predictions.find(
+        {},
+        {"items.image": 0},  # images are big and not needed for the list
+    ).sort("created_at", -1)
+
     rooms = []
     for prediction in predictions:
         count = sum(
@@ -73,9 +76,15 @@ def list_rooms():
             continue
         room_id = prediction.get("room_id")
         created_at = prediction.get("created_at")
+        owner_id = prediction.get("user_id")
+        is_mine = owner_id == session["user_id"]
+        owner_name = "My Room" if is_mine else f"@{usernames.get(owner_id, 'user')}"
+
         rooms.append(
             {
                 "key": str(prediction["_id"]),
+                "owner_name": owner_name,
+                "is_mine": is_mine,
                 "photo": (
                     url_for("rooms.room_photo", room_id=room_id) if room_id else None
                 ),
@@ -83,16 +92,18 @@ def list_rooms():
                 "count": count,
             }
         )
+
+    rooms.sort(key=lambda r: (not r["is_mine"],))
     return jsonify(rooms=rooms)
 
 
 @stickers_bp.get("/api/rooms/<room_key>/stickers")
 def room_stickers(room_key):
-    """One of the user's rooms' stickers, each with a URL for its image."""
+    """Any room's stickers, each with a URL for its image."""
     if "user_id" not in session:
         return jsonify(error="Please log in."), 401
 
-    room = get_user_room(session["user_id"], room_key)
+    room = get_public_room(room_key)
     if room is None:
         return jsonify(error="Room not found."), 404
     stickers = [sticker_json(item) for item in room["items"] if visible(item)]
@@ -101,11 +112,11 @@ def room_stickers(room_key):
 
 @stickers_bp.get("/stickers/<item_id>.png")
 def sticker_image(item_id):
-    """Send one sticker's PNG, only to the user it belongs to."""
+    """Send one sticker's PNG to any logged-in user."""
     if "user_id" not in session:
         abort(401)
 
-    item = find_sticker(session["user_id"], item_id)
+    item = find_sticker(item_id)
     if item is None or not item.get("image"):
         abort(404)
     try:
