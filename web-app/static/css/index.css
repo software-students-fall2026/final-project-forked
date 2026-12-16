@@ -1,9 +1,32 @@
-.image-container {
+/* Upload page fills the box: photo on the left, tools on the right */
+.workspace {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* The space the 16:9 frame has to fit in, both wide and tall */
+.photo-area {
+  container-type: size;
   display: flex;
-  justify-content: center;
-  aspect-ratio: 16 / 9;
   align-items: center;
-  background: #2b2b2e;
+  justify-content: center;
+}
+
+/* As big as fits while staying exactly 16:9 */
+.image-container {
+  box-sizing: border-box;
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
+  background: var(--screen);
 }
 
 /*
@@ -13,28 +36,48 @@
  */
 #detection-canvas {
   display: block;
-  width: auto;
-  height: auto;
   max-width: 100%;
   max-height: 100%;
 }
 
-/* keep the `hidden` attribute working, since display: block above overrides it */
 #detection-canvas[hidden] {
   display: none;
 }
 
-.workspace {
+/* Right column: upload, message, list, then the editor buttons */
+.sidebar {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 1rem;
   display: flex;
-  gap: 1.5rem;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 3px solid var(--blue);
+  border-radius: 12px;
 }
 
-.canvas-column {
-  flex: 3;
-  min-width: 0;
+.sidebar h3 {
+  margin: 0 0 0.5rem;
+  text-transform: uppercase;
 }
 
+#message {
+  margin: 0;
+}
+
+/* The list takes the leftover height and scrolls on its own */
 .objects-panel {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#editor[hidden] {
+  display: none;
 }

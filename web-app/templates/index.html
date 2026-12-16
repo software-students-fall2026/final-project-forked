@@ -7,29 +7,36 @@
 {% endblock %} {% block content %}
 
 {% if username %}
-<h3>Image upload</h3>
-<form
-  method="POST"
-  id="upload-form"
-  action="{{ url_for('upload_image') }}"
-  enctype="multipart/form-data"
->
-  <input
-    type="file"
-    id="image-file"
-    name="image_file"
-    accept=".jpg,.jpeg,.png,.webp"
-    required
-  />
-  <input type="submit" id="submit-button" value="Submit" />
-</form>
-
-<p id="message" role="status"></p>
-
 <div class="workspace">
-  <div class="canvas-column">
+  <div class="photo-area">
     <div class="image-container">
       <canvas id="detection-canvas" hidden></canvas>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <h3>Image upload</h3>
+    <form
+      method="POST"
+      id="upload-form"
+      action="{{ url_for('upload_image') }}"
+      enctype="multipart/form-data"
+    >
+      <input
+        type="file"
+        id="image-file"
+        name="image_file"
+        accept=".jpg,.jpeg,.png,.webp"
+        required
+      />
+      <input type="submit" id="submit-button" value="Submit" />
+    </form>
+
+    <p id="message" role="status"></p>
+
+    <div class="objects-panel">
+      <h3>Detected Objects</h3>
+      <ul id="detection-list"></ul>
     </div>
 
     <div id="editor" hidden>
@@ -41,11 +48,6 @@
       </span>
       <button type="button" id="save-button" disabled>Save changes</button>
     </div>
-  </div>
-
-  <div class="objects-panel">
-    <h3>Detected Objects</h3>
-    <ul id="detection-list"></ul>
   </div>
 </div>
 
