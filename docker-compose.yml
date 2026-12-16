@@ -14,8 +14,9 @@ services:
     container_name: ml-client
     restart: unless-stopped
     ports:
-      - '127.0.0.1:6700:6700'
+      - "127.0.0.1:${ML_CLIENT_PORT:-6700}:${ML_CLIENT_PORT:-6700}"
     environment:
+      ML_CLIENT_PORT: ${ML_CLIENT_PORT:-6700}
       MONGO_URI: mongodb://mongo:27017/forked
     depends_on:
       - mongo
@@ -28,9 +29,10 @@ services:
     environment:
       SECRET_KEY: ${SECRET_KEY:-dev-secret-change-in-prod}
       MONGO_URI: mongodb://mongo:27017/forked
-      ML_CLIENT_URL: http://ml-client:6700
+      ML_CLIENT_URL: http://ml-client:${ML_CLIENT_PORT:-6700}
+      WEB_APP_PORT: ${WEB_APP_PORT:-5000}
     ports:
-      - 5000:5000
+      - "${WEB_APP_PORT:-5000}:${WEB_APP_PORT:-5000}"
     depends_on:
       - mongo
 
