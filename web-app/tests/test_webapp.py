@@ -300,12 +300,24 @@ def test_room_page_shows_only_that_rooms_stickers(client, mock_db):
     assert logged_out.status_code == 302 and "/login" in logged_out.headers["Location"]
 
 
-def test_decorate_page_only_for_own_rooms_with_photos(client, mock_db):
-    """The decorate editor opens for the user's rooms that have a stored photo."""
+def test_decorate_page_for_own_and_public_rooms_with_photos(client, mock_db):
+    """The decorate editor opens for any user's room that has a stored photo."""
+    other_oid = mock_db.users.insert_one({"username": "alice"}).inserted_id
+    other_uid = str(other_oid)
+
     client.post("/register", data={"username": "decorator", "password": "pw"})
     with client.session_transaction() as sess:
         uid = sess["user_id"]
-    dec1, dec2, _, other = upload_rooms(mock_db, uid)
+    dec1, dec2, _, _ = upload_rooms(mock_db, uid)
+    other_with_photo = str(
+        mock_db.predictions.insert_one(
+            {
+                "user_id": other_uid,
+                "room_id": "656f0c0c0c0c0c0c0c0c0c0c",
+                "items": [{"id": "z", "label": "rug"}],
+            }
+        ).inserted_id
+    )
 
     page = client.get(f"/gallery/rooms/{dec1}/decorate")
     assert page.status_code == 200
@@ -314,14 +326,26 @@ def test_decorate_page_only_for_own_rooms_with_photos(client, mock_db):
     assert f'data-room-key="{dec1}"' in html
     assert 'id="decorate-canvas"' in html
     assert "js/decorate.js" in html and "css/decorate.css" in html
+    assert f'href="/gallery/rooms/{dec1}"' in html
 
     # the room page links to the editor only when there is a photo to decorate
     assert f"/gallery/rooms/{dec1}/decorate" in client.get(
         f"/gallery/rooms/{dec1}"
     ).get_data(as_text=True)
 
+    # another user's room with a photo also opens in the decorator and links back to public_room
+    pub_decorate = client.get(f"/gallery/rooms/{other_with_photo}/decorate")
+    assert pub_decorate.status_code == 200
+    pub_html = pub_decorate.get_data(as_text=True)
+    assert f'href="/gallery/public/{other_with_photo}"' in pub_html
+    assert "@alice" in pub_html or "alice" in pub_html
+
+    # public_room page also exposes the "Decorate this room" link
+    assert f"/gallery/rooms/{other_with_photo}/decorate" in client.get(
+        f"/gallery/public/{other_with_photo}"
+    ).get_data(as_text=True)
+
     assert client.get(f"/gallery/rooms/{dec2}/decorate").status_code == 404  # no photo
-    assert client.get(f"/gallery/rooms/{other}/decorate").status_code == 404
     assert client.get("/gallery/rooms/not-an-id/decorate").status_code == 404
     client.post("/logout")
     logged_out = client.get(f"/gallery/rooms/{dec1}/decorate")
@@ -503,21 +527,25 @@ def upload_sticker_rooms(mock_db, uid):
 
 
 def test_api_rooms_lists_rooms_without_images(client, mock_db):
-    """/api/rooms lists the user's rooms newest first, with counts and photo URLs."""
+    """/api/rooms lists all users' rooms (own first), with counts and photo URLs."""
     assert client.get("/api/rooms").status_code == 401
 
+    other_uid = str(mock_db.users.insert_one({"username": "bob"}).inserted_id)
     client.post("/register", data={"username": "apirooms", "password": "pw"})
     with client.session_transaction() as sess:
         uid = sess["user_id"]
-    older, newer, _ = upload_sticker_rooms(mock_db, uid)
+    older, newer, other = upload_sticker_rooms(mock_db, uid)
+    mock_db.predictions.update_one({"_id": mongomock.ObjectId(other)}, {"$set": {"user_id": other_uid}})
 
     body = client.get("/api/rooms").get_json()
-    assert [r["key"] for r in body["rooms"]] == [newer, older]
-    newest, oldest = body["rooms"]
+    assert [r["key"] for r in body["rooms"]] == [newer, older, other]
+    newest, oldest, theirs = body["rooms"]
     assert newest["photo"] is None and newest["count"] == 1
+    assert newest["owner_name"] == "My Room" and newest["is_mine"] is True
     assert oldest["photo"] == f"/rooms/{ROOM_A}/photo"
     assert oldest["count"] == 2  # s1 and s3; the deleted s2 isn't counted
     assert oldest["created_at"].startswith("2026-12-01T09:30")
+    assert theirs["owner_name"] == "@bob" and theirs["is_mine"] is False
     assert PNG_B64 not in client.get("/api/rooms").get_data(as_text=True)
 
 
